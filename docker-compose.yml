@@ -15,13 +15,24 @@ services:
       - gift-net
 
   backend:
-    image: openjdk:17-jdk-slim
+    build:
+      context: ./backend
     container_name: gift-backend
     restart: unless-stopped
     working_dir: /app
     volumes:
       - ./backend/app.jar:/app/app.jar
-    command: ["java", "-jar", "app.jar"]
+      # 网页备份：只读挂载证书与配置文件，供打包进备份压缩包
+      - ./nginx/cert:/backup-src/cert:ro
+      - ./docker-compose.yml:/backup-src/config/docker-compose.yml:ro
+      - ./nginx/conf/nginx.conf:/backup-src/config/nginx.conf:ro
+      - ./nginx/Dockerfile:/backup-src/config/nginx.Dockerfile:ro
+      - ./nginx/start.sh:/backup-src/config/nginx-start.sh:ro
+      - ./.env:/backup-src/config/.env:ro
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_DATABASE=gift_ledger
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
     depends_on:
       - mysql
     networks:
