@@ -1,0 +1,43 @@
+package com.giftledger.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.giftledger.common.BizException;
+import com.giftledger.dto.LoginRequest;
+import com.giftledger.dto.LoginResponse;
+import com.giftledger.entity.SysUser;
+import com.giftledger.mapper.SysUserMapper;
+import com.giftledger.security.JwtUtil;
+import com.giftledger.service.AuthService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class AuthServiceImpl implements AuthService {
+
+    private final SysUserMapper sysUserMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
+
+    @Override
+    public LoginResponse login(LoginRequest request) {
+        SysUser user = sysUserMapper.selectOne(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, request.getUsername().trim()));
+
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            // 不区分账号不存在还是密码错误，避免枚举账号
+            throw new BizException(401, "账号或密码错误");
+        }
+
+        String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole());
+
+        LoginResponse resp = new LoginResponse();
+        resp.setToken(token);
+        resp.setUserId(user.getId());
+        resp.setUsername(user.getUsername());
+        resp.setRealName(user.getRealName());
+        resp.setRole(user.getRole());
+        return resp;
+    }
+}

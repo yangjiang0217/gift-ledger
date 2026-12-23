@@ -1,0 +1,86 @@
+package com.giftledger.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.giftledger.common.BizException;
+import com.giftledger.dto.UserSaveRequest;
+import com.giftledger.entity.SysUser;
+import com.giftledger.mapper.SysUserMapper;
+import com.giftledger.security.CurrentUser;
+import com.giftledger.security.PermissionGuard;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class SysUserService {
+
+    private final SysUserMapper sysUserMapper;
+    private final PasswordEncoder passwordEncoder;
+
+    public List<SysUser> list() {
+        PermissionGuard.requireAdmin();
+        List<SysUser> users = sysUserMapper.selectList(
+                new LambdaQueryWrapper<SysUser>().orderByAsc(SysUser::getId));
+        users.forEach(u -> u.setPasswordHash(null));
+        return users;
+    }
+
+    public void create(UserSaveRequest req) {
+        PermissionGuard.requireAdmin();
+        if (!StringUtils.hasText(req.getPassword()) || req.getPassword().length() < 6) {
+            throw new BizException("密码不能为空且至少 6 位");
+        }
+        Long exists = sysUserMapper.selectCount(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, req.getUsername().trim()));
+        if (exists != null && exists > 0) {
+            throw new BizException("账号已存在");
+        }
+        SysUser user = new SysUser();
+        user.setUsername(req.getUsername().trim());
+        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        user.setRealName(req.getRealName());
+        user.setRole(req.getRole());
+        sysUserMapper.insert(user);
+    }
+
+    public void update(UserSaveRequest req) {
+        PermissionGuard.requireAdmin();
+        if (req.getId() == null) {
+            throw new BizException("缺少用户ID");
+        }
+        SysUser exist = sysUserMapper.selectById(req.getId());
+        if (exist == null) {
+            throw new BizException("用户不存在");
+        }
+        exist.setRealName(req.getRealName());
+        exist.setRole(req.getRole());
+        if (StringUtils.hasText(req.getPassword())) {
+            if (req.getPassword().length() < 6) {
+                throw new BizException("密码至少 6 位");
+            }
+            exist.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        }
+        sysUserMapper.updateById(exist);
+    }
+
+    public void delete(Long id) {
+        CurrentUser admin = PermissionGuard.requireAdmin();
+        if (admin.getUserId().equals(id)) {
+            throw new BizException("不能删除当前登录账号");
+        }
+        SysUser exist = sysUserMapper.selectById(id);
+        if (exist == null) {
+            throw new BizException("用户不存在");
+        }
+        long adminCount = sysUserMapper.selectCount(
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getRole, "admin"));
+        if ("admin".equals(exist.getRole()) && adminCount <= 1) {
+            throw new BizException("至少保留一个管理员");
+        }
+        sysUserMapper.deleteById(id);
+    }
+}

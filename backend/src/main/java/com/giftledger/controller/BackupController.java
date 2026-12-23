@@ -1,0 +1,33 @@
+package com.giftledger.controller;
+
+import com.giftledger.service.BackupService;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+@RestController
+@RequestMapping("/api/backup")
+@RequiredArgsConstructor
+public class BackupController {
+
+    private final BackupService backupService;
+
+    @GetMapping("/download")
+    public void download(HttpServletResponse response) throws Exception {
+        String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        String fileName = URLEncoder.encode("backup_" + now, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+
+        response.setContentType("application/zip");
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=" + fileName + ".zip");
+
+        backupService.writeBackup(response.getOutputStream());
+    }
+}
