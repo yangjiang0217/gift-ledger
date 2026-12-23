@@ -3,6 +3,8 @@ backend/app.jar
 backend/target/
 frontend/dist/
 frontend/node_modules/
+nginx/html/*
+!nginx/html/.gitkeep
 
 # 运行时数据
 mysql/data/*
