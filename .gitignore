@@ -1,0 +1,26 @@
+# 运行产物
+backend/app.jar
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# 运行时数据
+mysql/data/*
+!mysql/data/.gitkeep
+
+# 证书与密钥
+nginx/cert/*
+!nginx/cert/.gitkeep
+
+# 本地环境与日志
+*.env
+*.local
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 工具临时目录
+.tmp-tool-results/

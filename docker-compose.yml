@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gift-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: gift_ledger
+      MYSQL_CHARSET: utf8mb4
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+    networks:
+      - gift-net
+
+  backend:
+    image: openjdk:17-jdk-slim
+    container_name: gift-backend
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./backend/app.jar:/app/app.jar
+    command: ["java", "-jar", "app.jar"]
+    depends_on:
+      - mysql
+    networks:
+      - gift-net
+
+  nginx:
+    build:
+      context: ./nginx
+    container_name: gift-nginx
+    restart: unless-stopped
+    ports:
+      - "60020:443"
+    volumes:
+      - ./nginx/conf/nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx/cert:/etc/nginx/cert
+      - ./nginx/html:/usr/share/nginx/html
+    environment:
+      # 按域名服务商替换，示例为阿里云 DNS
+      - Ali_Key=${DNS_ALI_KEY}
+      - Ali_Secret=${DNS_ALI_SECRET}
+      - DOMAIN=${DOMAIN}
+    depends_on:
+      - backend
+    networks:
+      - gift-net
+
+networks:
+  gift-net:
