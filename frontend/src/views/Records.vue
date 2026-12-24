@@ -178,24 +178,6 @@
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑记录' : '新增记录'" width="480px">
       <el-form :model="form" label-width="80px">
-        <el-form-item label="往来对象">
-          <el-select
-            v-model="form.contactId"
-            placeholder="搜索姓名或地址后选择"
-            style="width: 100%"
-            filterable
-            remote
-            :remote-method="searchContacts"
-            :loading="contactLoading"
-          >
-            <el-option
-              v-for="c in contacts"
-              :key="c.id"
-              :label="contactLabel(c)"
-              :value="c.id"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item label="日期">
           <el-date-picker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
         </el-form-item>
@@ -206,7 +188,21 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="事由">
-          <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
+          <div class="reason-wrap">
+            <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
+            <div class="quick-reasons">
+              <button
+                v-for="r in reasonPresets"
+                :key="r"
+                type="button"
+                class="chip sm"
+                :class="{ on: form.reason === r }"
+                @click="form.reason = r"
+              >
+                {{ r }}
+              </button>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="form.giftCategory" placeholder="选择类型" style="width: 100%">
@@ -227,6 +223,29 @@
         </el-form-item>
         <el-form-item label="明细">
           <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
+        </el-form-item>
+        <el-form-item label="往来对象">
+          <el-select
+            v-model="form.contactId"
+            placeholder="搜姓名或地址，攒得再多也找得到"
+            style="width: 100%"
+            filterable
+            remote
+            :remote-method="searchContacts"
+            :loading="contactLoading"
+          >
+            <el-option
+              v-for="c in contacts"
+              :key="c.id"
+              :label="contactLabel(c)"
+              :value="c.id"
+            />
+            <template #empty>
+              <div class="sel-empty">
+                没找到？先去「往来对象」里新增一位
+              </div>
+            </template>
+          </el-select>
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="form.remark" type="textarea" :rows="2" />
@@ -272,6 +291,8 @@ const form = reactive({
 })
 
 const amountPresets = [200, 300, 500, 800, 1000]
+/* 人情往来就那几件事，点一下比手打快 */
+const reasonPresets = ['结婚', '满月', '乔迁', '生日', '升学', '丧事', '请客', '过节']
 
 /* 同名对象靠地址区分，下拉里把地址一起显示 */
 function contactLabel(c) {
@@ -334,10 +355,25 @@ function resetQuery() {
   query.pageNum = 1
 }
 
+/* 记账基本都是当场记，日期默认今天，改日期是少数情况 */
+function today() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
 function openCreate() {
   Object.assign(form, {
-    id: null, contactId: null, recordDate: '', reason: '', giftCategory: '',
-    amount: null, giftContent: '', direction: '收到', remark: '', version: null
+    id: null,
+    contactId: query.contactId || null,
+    recordDate: today(),
+    reason: '',
+    giftCategory: '',
+    amount: null,
+    giftContent: '',
+    direction: '收到',
+    remark: '',
+    version: null
   })
   dialogVisible.value = true
 }
@@ -629,6 +665,29 @@ onMounted(() => {
 }
 
 .total-hint {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.reason-wrap {
+  width: 100%;
+}
+
+.quick-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.quick-reasons .chip.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.sel-empty {
+  padding: 10px 12px;
   font-size: 12.5px;
   color: var(--ink-3);
 }
