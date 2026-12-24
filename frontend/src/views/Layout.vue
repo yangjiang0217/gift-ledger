@@ -82,7 +82,7 @@
 
     <nav class="tabbar">
       <button
-        v-for="t in tabs"
+        v-for="t in tabsLeft"
         :key="t.path"
         type="button"
         class="tab"
@@ -100,6 +100,17 @@
           </svg>
         </span>
         <span class="tlabel">记账</span>
+      </button>
+      <button
+        v-for="t in tabsRight"
+        :key="t.path"
+        type="button"
+        class="tab"
+        :class="{ active: isActive(t) }"
+        @click="router.push(t.path)"
+      >
+        <span class="ico" v-html="t.icon"></span>
+        <span class="tlabel">{{ t.label }}</span>
       </button>
     </nav>
   </div>
@@ -175,6 +186,11 @@ const tabs = [
   { path: '/contacts', label: '对象', icon: iconContacts },
   { path: '/me', label: '我的', icon: iconMe }
 ]
+
+/* 记账按钮占底栏正中，左右各一半 Tab，两边才对称 */
+const half = Math.ceil(tabs.length / 2)
+const tabsLeft = tabs.slice(0, half)
+const tabsRight = tabs.slice(half)
 
 /* 中间那个凸起的记账按钮：任何页面都能直接开记，不用先跳记录页 */
 const quickRecordOpen = ref(false)
