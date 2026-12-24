@@ -2,6 +2,7 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.giftledger.dto.ContactStatVO;
+import com.giftledger.dto.GroupStatVO;
 import com.giftledger.dto.MonthStatVO;
 import com.giftledger.dto.OverviewVO;
 import com.giftledger.entity.Contact;
@@ -92,6 +93,57 @@ public class StatsService {
         other.setContactName("其他对象");
         other.setContactAddress("合计 " + (all.size() - top) + " 位");
         for (ContactStatVO v : all.subList(top, all.size())) {
+            other.setCount(other.getCount() + v.getCount());
+            other.setTotalIn(other.getTotalIn().add(v.getTotalIn()));
+            other.setTotalOut(other.getTotalOut().add(v.getTotalOut()));
+        }
+        result.add(other);
+        return result;
+    }
+
+    /**
+     * 按事由汇总。人情往来里真正关心的维度是红白喜事，事由种类有限，
+     * 不会像对象一样越用越多；超出 limit 的合并成“其他事由”。
+     */
+    public List<GroupStatVO> byReason(Integer limit) {
+        return groupBy(recordMapper.selectList(new LambdaQueryWrapper<>()), true, limit);
+    }
+
+    /**
+     * 按类型汇总（现金/实物/烟酒等），维度同样有限。
+     */
+    public List<GroupStatVO> byCategory(Integer limit) {
+        return groupBy(recordMapper.selectList(new LambdaQueryWrapper<>()), false, limit);
+    }
+
+    private List<GroupStatVO> groupBy(List<GiftRecord> records, boolean byReason, Integer limit) {
+        Map<String, GroupStatVO> grouped = new LinkedHashMap<>();
+        for (GiftRecord r : records) {
+            String raw = byReason ? r.getReason() : r.getGiftCategory();
+            String name = (raw == null || raw.trim().isEmpty()) ? (byReason ? "未填写事由" : "未分类") : raw.trim();
+            GroupStatVO stat = grouped.computeIfAbsent(name, n -> {
+                GroupStatVO v = new GroupStatVO();
+                v.setName(n);
+                return v;
+            });
+            BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
+            stat.setCount(stat.getCount() + 1);
+            if (IN.equals(r.getDirection())) {
+                stat.setTotalIn(stat.getTotalIn().add(amount));
+            } else if (OUT.equals(r.getDirection())) {
+                stat.setTotalOut(stat.getTotalOut().add(amount));
+            }
+        }
+        List<GroupStatVO> all = new ArrayList<>(grouped.values());
+        all.sort((a, b) -> b.getTotalIn().add(b.getTotalOut()).compareTo(a.getTotalIn().add(a.getTotalOut())));
+        int top = limit == null ? 12 : Math.max(1, Math.min(limit, 30));
+        if (all.size() <= top) {
+            return all;
+        }
+        List<GroupStatVO> result = new ArrayList<>(all.subList(0, top));
+        GroupStatVO other = new GroupStatVO();
+        other.setName("其他（" + (all.size() - top) + " 项）");
+        for (GroupStatVO v : all.subList(top, all.size())) {
             other.setCount(other.getCount() + v.getCount());
             other.setTotalIn(other.getTotalIn().add(v.getTotalIn()));
             other.setTotalOut(other.getTotalOut().add(v.getTotalOut()));

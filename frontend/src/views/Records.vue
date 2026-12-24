@@ -64,7 +64,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="往来对象" min-width="120">
+        <el-table-column label="往来对象" min-width="190">
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
@@ -248,12 +248,14 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, createRecord, updateRecord, deleteRecord } from '../api/record'
 import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 
+const route = useRoute()
 const user = JSON.parse(localStorage.getItem('user') || '{}')
 const writable = computed(() => user.role !== 'viewer')
 
@@ -389,6 +391,9 @@ async function onExport() {
 }
 
 onMounted(() => {
+  // 统计页「查看 TA 的全部往来」会带上 contactId 直接筛
+  const fromQuery = Number(route.query.contactId || 0)
+  if (fromQuery) query.contactId = fromQuery
   searchContacts('')
   load()
 })
@@ -499,7 +504,7 @@ onMounted(() => {
   font-style: normal;
   font-size: 11.5px;
   color: var(--ink-3);
-  max-width: 170px;
+  max-width: 165px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

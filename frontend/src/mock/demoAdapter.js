@@ -399,6 +399,37 @@ function byContact(db, params) {
   return top
 }
 
+function groupBy(db, field, params, emptyLabel) {
+  const map = new Map()
+  db.records.forEach((r) => {
+    const raw = String(r[field] || '').trim()
+    const name = raw || emptyLabel
+    if (!map.has(name)) map.set(name, { name, count: 0, totalIn: 0, totalOut: 0 })
+    const item = map.get(name)
+    item.count += 1
+    if (r.direction === '收到') item.totalIn = round2(item.totalIn + Number(r.amount || 0))
+    else item.totalOut = round2(item.totalOut + Number(r.amount || 0))
+  })
+  const all = Array.from(map.values()).sort(
+    (a, b) => b.totalIn + b.totalOut - (a.totalIn + a.totalOut)
+  )
+  const limit = Math.min(Number(params.limit || 12), 30)
+  if (all.length <= limit) return all
+  const top = all.slice(0, limit)
+  const rest = all.slice(limit)
+  const folded = rest.reduce(
+    (acc, item) => {
+      acc.count += item.count
+      acc.totalIn = round2(acc.totalIn + item.totalIn)
+      acc.totalOut = round2(acc.totalOut + item.totalOut)
+      return acc
+    },
+    { name: `其他（${rest.length} 项）`, count: 0, totalIn: 0, totalOut: 0 }
+  )
+  top.push(folded)
+  return top
+}
+
 function byMonth(db) {
   const map = new Map()
   db.records.forEach((r) => {
@@ -591,6 +622,8 @@ function handle(config) {
   if (url === '/stats/overview') return ok(overview(db))
   if (url === '/stats/by-contact') return ok(byContact(db, params))
   if (url === '/stats/by-month') return ok(byMonth(db))
+  if (url === '/stats/by-reason') return ok(groupBy(db, 'reason', params, '未填写事由'))
+  if (url === '/stats/by-category') return ok(groupBy(db, 'giftCategory', params, '未分类'))
 
   // 用户
   if (url === '/users' && method === 'get') {

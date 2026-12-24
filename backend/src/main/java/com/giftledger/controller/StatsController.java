@@ -2,6 +2,7 @@ package com.giftledger.controller;
 
 import com.giftledger.common.Result;
 import com.giftledger.dto.ContactStatVO;
+import com.giftledger.dto.GroupStatVO;
 import com.giftledger.dto.MonthStatVO;
 import com.giftledger.dto.OverviewVO;
 import com.giftledger.service.StatsService;
@@ -29,6 +30,17 @@ public class StatsController {
             @RequestParam(required = false) Integer limit,
             @RequestParam(required = false) List<Long> ids) {
         return Result.ok(statsService.byContact(limit, ids));
+    }
+
+    /** 按事由汇总：对象会越攒越多，事由是有限维度 */
+    @GetMapping("/by-reason")
+    public Result<List<GroupStatVO>> byReason(@RequestParam(required = false) Integer limit) {
+        return Result.ok(statsService.byReason(limit));
+    }
+
+    @GetMapping("/by-category")
+    public Result<List<GroupStatVO>> byCategory(@RequestParam(required = false) Integer limit) {
+        return Result.ok(statsService.byCategory(limit));
     }
 
     @GetMapping("/by-month")

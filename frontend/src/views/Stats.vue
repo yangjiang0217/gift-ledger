@@ -67,19 +67,13 @@
 
     <div class="panel">
       <h3 class="block-title">
-        按往来对象汇总
-        <span class="hint">只列往来金额最大的 {{ topLimit }} 位，其余合并</span>
+        按事由汇总
+        <span class="hint">红白喜事这类维度不会随对象变多而膨胀</span>
       </h3>
-      <div v-if="contactStats.length" class="bars stagger">
-        <div v-for="row in contactStats" :key="row.contactId" class="bar-row">
+      <div v-if="reasonStats.length" class="bars stagger">
+        <div v-for="row in reasonStats" :key="row.name" class="bar-row">
           <div class="bar-head">
-            <span class="name">
-              <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
-              <span class="who">
-                {{ row.contactName || '未指定' }}
-                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
-              </span>
-            </span>
+            <span class="name">{{ row.name }}</span>
             <span class="count num">{{ row.count }} 笔</span>
             <span class="amounts num">
               <em v-if="row.totalIn > 0" class="in">收 {{ fmt(row.totalIn) }}</em>
@@ -87,10 +81,10 @@
             </span>
           </div>
           <div class="bar-track">
-            <div class="bar in" :style="{ width: pct(row.totalIn, contactMax) }">
+            <div class="bar in" :style="{ width: pct(row.totalIn, reasonMax) }">
               <span v-if="row.totalIn > 0" class="bar-val num">收 {{ fmt(row.totalIn) }}</span>
             </div>
-            <div class="bar out" :style="{ width: pct(row.totalOut, contactMax) }">
+            <div class="bar out" :style="{ width: pct(row.totalOut, reasonMax) }">
               <span v-if="row.totalOut > 0" class="bar-val num">送 {{ fmt(row.totalOut) }}</span>
             </div>
           </div>
@@ -123,18 +117,112 @@
       </div>
       <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
     </div>
+
+    <div class="duo">
+      <div class="panel">
+        <h3 class="block-title">
+          按类型
+          <span class="hint">现金、实物、烟酒这类有限分类</span>
+        </h3>
+        <div v-if="categoryStats.length" class="chips stagger">
+          <span v-for="row in categoryStats" :key="row.name" class="chip">
+            <b>{{ row.name }}</b>
+            <em class="num">{{ row.count }} 笔</em>
+            <em class="num flow">收 {{ fmt(row.totalIn) }} / 送 {{ fmt(row.totalOut) }}</em>
+          </span>
+        </div>
+        <el-empty v-else :image-size="60" description="还没有数据 🌱" />
+      </div>
+
+      <div class="panel">
+        <h3 class="block-title">
+          查一位对象的往来
+          <span class="hint">对象可能成百上千，按需查不铺开</span>
+        </h3>
+        <el-select
+          v-model="picked"
+          class="pick"
+          placeholder="输入姓名或地址搜索"
+          filterable
+          remote
+          clearable
+          :remote-method="searchContacts"
+          :loading="contactLoading"
+          @change="onPick"
+        >
+          <el-option v-for="c in contactOptions" :key="c.id" :label="contactLabel(c)" :value="c.id" />
+        </el-select>
+
+        <div v-if="personStat" class="person-sum">
+          <div class="ps-head">
+            <span class="avatar-sm">{{ (personStat.contactName || '?').slice(0, 1) }}</span>
+            <span class="who">
+              {{ personStat.contactName }}
+              <em v-if="personStat.contactAddress" class="addr">{{ personStat.contactAddress }}</em>
+            </span>
+          </div>
+          <div class="ps-body">
+            <span class="ps-item"><b class="num">{{ personStat.count }}</b> 笔往来</span>
+            <span class="ps-item in">收 <b class="num">¥{{ fmt(personStat.totalIn) }}</b></span>
+            <span class="ps-item out">送 <b class="num">¥{{ fmt(personStat.totalOut) }}</b></span>
+          </div>
+          <el-button text type="primary" @click="gotoRecords">查看 TA 的全部往来 →</el-button>
+        </div>
+        <p v-else class="ps-empty">选一位对象，看你们之间收了多少、送了多少。</p>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { overview as fetchOverview, byContact, byMonth } from '../api/stats'
+import { useRouter } from 'vue-router'
+import { overview as fetchOverview, byContact, byMonth, byReason, byCategory } from '../api/stats'
+import { contactOptions as fetchContactOptions } from '../api/contact'
 
 const loading = ref(false)
 const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0 })
-const topLimit = 20
-const contactStats = ref([])
+const reasonStats = ref([])
+const categoryStats = ref([])
 const monthStats = ref([])
+
+const router = useRouter()
+const contactOptions = ref([])
+const contactLoading = ref(false)
+const picked = ref(null)
+const personStat = ref(null)
+let contactTimer = null
+
+function contactLabel(c) {
+  return c.address ? `${c.name} · ${c.address}` : c.name
+}
+
+async function searchContacts(kw) {
+  if (contactTimer) clearTimeout(contactTimer)
+  contactLoading.value = true
+  contactTimer = setTimeout(async () => {
+    try {
+      contactOptions.value = await fetchContactOptions(kw || '', 20)
+    } catch (e) {
+      contactOptions.value = []
+    } finally {
+      contactLoading.value = false
+    }
+  }, 220)
+}
+
+async function onPick(id) {
+  if (!id) {
+    personStat.value = null
+    return
+  }
+  const rows = await byContact({ ids: id })
+  personStat.value = rows && rows.length ? rows[0] : null
+}
+
+function gotoRecords() {
+  router.push({ path: '/records', query: { contactId: picked.value } })
+}
 
 const net = computed(() => Number(overview.value.totalIn || 0) - Number(overview.value.totalOut || 0))
 
@@ -156,8 +244,8 @@ function ringStyle(percent, offsetPercent) {
   }
 }
 
-const contactMax = computed(() =>
-  Math.max(1, ...contactStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
+const reasonMax = computed(() =>
+  Math.max(1, ...reasonStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
 )
 const monthMax = computed(() =>
   Math.max(1, ...monthStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
@@ -211,8 +299,10 @@ async function load() {
   loading.value = true
   try {
     overview.value = await fetchOverview()
-    contactStats.value = await byContact({ limit: topLimit })
+    reasonStats.value = await byReason({ limit: 12 })
+    categoryStats.value = await byCategory({ limit: 12 })
     monthStats.value = await byMonth()
+    searchContacts('')
   } finally {
     loading.value = false
   }
@@ -222,6 +312,111 @@ onMounted(load)
 </script>
 
 <style scoped>
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #faf9ff;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.chip b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.chip em {
+  font-style: normal;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.pick {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.person-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.who {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.who .addr {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: #faf9ff;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.ps-item b {
+  font-weight: 650;
+}
+
+.ps-item.in b {
+  color: var(--brand);
+}
+
+.ps-item.out b {
+  color: var(--accent);
+}
+
+.ps-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.7;
+}
+
+@media (max-width: 768px) {
+  .duo {
+    grid-template-columns: 1fr;
+  }
+}
+
 .stats-top {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 292px;
