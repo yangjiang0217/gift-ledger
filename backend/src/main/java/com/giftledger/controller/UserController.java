@@ -34,6 +34,12 @@ public class UserController {
         return Result.ok();
     }
 
+    /** 管理员重置密码：系统随机生成，明文只回这一次，由管理员转告本人 */
+    @PostMapping("/{id}/reset-password")
+    public Result<String> resetPassword(@PathVariable Long id) {
+        return Result.ok(sysUserService.resetPassword(id));
+    }
+
     /** 用户只停用、不删除：status 传 0 停用，传 1 恢复启用 */
     @PutMapping("/{id}/status")
     public Result<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {

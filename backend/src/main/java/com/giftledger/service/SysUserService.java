@@ -12,6 +12,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -20,6 +23,11 @@ public class SysUserService {
 
     private final SysUserMapper sysUserMapper;
     private final PasswordEncoder passwordEncoder;
+
+    /** 随机密码用的字符集：去掉 0O1lI 这类容易看错的 */
+    private static final String PWD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int RESET_PWD_LENGTH = 12;
 
     public List<SysUser> list() {
         PermissionGuard.requireAdmin();
@@ -65,6 +73,38 @@ public class SysUserService {
             exist.setPasswordHash(passwordEncoder.encode(req.getPassword()));
         }
         sysUserMapper.updateById(exist);
+    }
+
+    /**
+     * 管理员重置密码：密码由系统随机生成，不让人工指定，明文只返回这一次
+     */
+    public String resetPassword(Long id) {
+        PermissionGuard.requireAdmin();
+        SysUser exist = sysUserMapper.selectById(id);
+        if (exist == null) {
+            throw new BizException("用户不存在");
+        }
+        String plain = randomPassword();
+        exist.setPasswordHash(passwordEncoder.encode(plain));
+        sysUserMapper.updateById(exist);
+        return plain;
+    }
+
+    /** 12 位随机密码，保证大小写字母与数字各至少一个 */
+    private String randomPassword() {
+        while (true) {
+            StringBuilder sb = new StringBuilder(RESET_PWD_LENGTH);
+            for (int i = 0; i < RESET_PWD_LENGTH; i++) {
+                sb.append(PWD_CHARS.charAt(RANDOM.nextInt(PWD_CHARS.length())));
+            }
+            String pwd = sb.toString();
+            boolean hasLower = pwd.chars().anyMatch(Character::isLowerCase);
+            boolean hasUpper = pwd.chars().anyMatch(Character::isUpperCase);
+            boolean hasDigit = pwd.chars().anyMatch(Character::isDigit);
+            if (hasLower && hasUpper && hasDigit) {
+                return pwd;
+            }
+        }
     }
 
     /**

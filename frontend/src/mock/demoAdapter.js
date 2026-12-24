@@ -693,6 +693,23 @@ function handle(config) {
     if (body.password) u.password = body.password
     return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role })
   }
+  // 管理员重置密码：系统随机生成 12 位，大小写加数字
+  if (/^\/users\/\d+\/reset-password$/.test(url) && method === 'post') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    const id = Number(url.split('/')[2])
+    const u = db.users.find((x) => x.id === id)
+    if (!u) return fail(404, '用户不存在')
+    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    let pwd = ''
+    while (true) {
+      pwd = Array.from({ length: 12 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+      if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) break
+    }
+    u.password = pwd
+    saveDb(db)
+    return ok(pwd)
+  }
+
   // 用户只停用不删除：PUT /users/{id}/status?status=0|1
   if (/^\/users\/\d+\/status$/.test(url) && method === 'put') {
     if (!isAdmin) return fail(403, '无权执行该操作')

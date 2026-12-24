@@ -39,6 +39,7 @@
         </span>
         <div class="ops">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="warning" @click="onResetPassword(row)">重置密码</el-button>
           <el-button
             v-if="row.status === 0"
             link
@@ -77,18 +78,26 @@
             <el-option label="只读" value="viewer" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="form.id ? '重置密码' : '密码'">
-          <el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            :placeholder="form.id ? '留空表示不修改密码' : '至少 6 位'"
-          />
+        <el-form-item v-if="!form.id" label="初始密码">
+          <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
         </el-form-item>
+        <p v-else class="pwd-tip">要改密码用列表里的「重置密码」，由系统随机生成，不用手填。</p>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="resetVisible" title="新的登录密码" width="420px">
+      <p class="reset-lead">
+        「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码已重置，旧密码立刻作废。
+      </p>
+      <div class="reset-pwd num">{{ resetInfo.password }}</div>
+      <p class="reset-note">系统随机生成，只显示这一次。请当面或私下发给本人，登录后到「我的」里改掉。</p>
+      <template #footer>
+        <el-button @click="resetVisible = false">关闭</el-button>
+        <el-button type="primary" @click="copyPassword">复制密码</el-button>
       </template>
     </el-dialog>
   </div>
@@ -97,7 +106,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listUsers, createUser, updateUser, changeUserStatus } from '../api/user'
+import { listUsers, createUser, updateUser, changeUserStatus, resetUserPassword } from '../api/user'
 
 const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
 const currentUserId = currentUser.userId
@@ -107,6 +116,8 @@ const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const form = reactive({ id: null, username: '', realName: '', role: 'normal', password: '' })
+const resetVisible = ref(false)
+const resetInfo = reactive({ name: '', username: '', password: '' })
 
 const roleText = (r) => ({ admin: '管理员', normal: '录入', viewer: '只读' }[r] || r)
 
@@ -135,7 +146,7 @@ async function onSave() {
     return
   }
   if (!form.id && (!form.password || form.password.length < 6)) {
-    ElMessage.warning('密码至少 6 位')
+    ElMessage.warning('初始密码至少 6 位')
     return
   }
   saving.value = true
@@ -150,6 +161,30 @@ async function onSave() {
     load()
   } finally {
     saving.value = false
+  }
+}
+
+async function onResetPassword(row) {
+  await ElMessageBox.confirm(
+    `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废。`,
+    '重置密码',
+    { type: 'warning', confirmButtonText: '确定重置', cancelButtonText: '取消' }
+  )
+  const pwd = await resetUserPassword(row.id)
+  Object.assign(resetInfo, {
+    name: row.realName || row.username,
+    username: row.username,
+    password: pwd
+  })
+  resetVisible.value = true
+}
+
+async function copyPassword() {
+  try {
+    await navigator.clipboard.writeText(resetInfo.password)
+    ElMessage.success('密码已复制')
+  } catch (e) {
+    ElMessage.warning('复制失败，请手动选中上面的密码')
   }
 }
 
@@ -188,6 +223,39 @@ onMounted(load)
 
 .role-item .desc {
   color: var(--ink-3);
+}
+
+.pwd-tip {
+  margin: 0 0 0 90px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.6;
+}
+
+.reset-lead {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.reset-pwd {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #faf9ff;
+  border: 1px dashed rgba(123, 92, 255, 0.35);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--brand);
+  text-align: center;
+  user-select: all;
+}
+
+.reset-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.7;
 }
 
 .state {
