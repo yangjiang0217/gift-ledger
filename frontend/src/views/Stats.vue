@@ -67,34 +67,6 @@
 
     <div class="panel">
       <h3 class="block-title">
-        按事由汇总
-        <span class="hint">红白喜事这类维度不会随对象变多而膨胀</span>
-      </h3>
-      <div v-if="reasonStats.length" class="bars stagger">
-        <div v-for="row in reasonStats" :key="row.name" class="bar-row">
-          <div class="bar-head">
-            <span class="name">{{ row.name }}</span>
-            <span class="count num">{{ row.count }} 笔</span>
-            <span class="amounts num">
-              <em v-if="row.totalIn > 0" class="in">收 {{ fmt(row.totalIn) }}</em>
-              <em v-if="row.totalOut > 0" class="out">送 {{ fmt(row.totalOut) }}</em>
-            </span>
-          </div>
-          <div class="bar-track">
-            <div class="bar in" :style="{ width: pct(row.totalIn, reasonMax) }">
-              <span v-if="row.totalIn > 0" class="bar-val num">收 {{ fmt(row.totalIn) }}</span>
-            </div>
-            <div class="bar out" :style="{ width: pct(row.totalOut, reasonMax) }">
-              <span v-if="row.totalOut > 0" class="bar-val num">送 {{ fmt(row.totalOut) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
-    </div>
-
-    <div class="panel">
-      <h3 class="block-title">
         按年汇总
         <span class="hint">一年一行，看这几年人情往来的起落</span>
       </h3>
@@ -119,6 +91,34 @@
         </div>
       </div>
       <el-empty v-else :image-size="70" description="还没有跨年的记录 🌱" />
+    </div>
+
+    <div class="panel">
+      <h3 class="block-title">
+        按事由汇总
+        <span class="hint">红白喜事这类维度不会随对象变多而膨胀</span>
+      </h3>
+      <div v-if="reasonStats.length" class="bars stagger">
+        <div v-for="row in reasonStats" :key="row.name" class="bar-row">
+          <div class="bar-head">
+            <span class="name">{{ row.name }}</span>
+            <span class="count num">{{ row.count }} 笔</span>
+            <span class="amounts num">
+              <em v-if="row.totalIn > 0" class="in">收 {{ fmt(row.totalIn) }}</em>
+              <em v-if="row.totalOut > 0" class="out">送 {{ fmt(row.totalOut) }}</em>
+            </span>
+          </div>
+          <div class="bar-track">
+            <div class="bar in" :style="{ width: pct(row.totalIn, reasonMax) }">
+              <span v-if="row.totalIn > 0" class="bar-val num">收 {{ fmt(row.totalIn) }}</span>
+            </div>
+            <div class="bar out" :style="{ width: pct(row.totalOut, reasonMax) }">
+              <span v-if="row.totalOut > 0" class="bar-val num">送 {{ fmt(row.totalOut) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
     </div>
 
     <div class="duo">
