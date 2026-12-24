@@ -1,6 +1,7 @@
 <template>
   <el-dialog
     :model-value="modelValue"
+    class="record-dialog"
     :title="form.id ? '编辑记录' : '记一笔'"
     width="480px"
     @update:model-value="(v) => emit('update:modelValue', v)"
@@ -77,6 +78,7 @@
       <el-form-item label="往来对象">
         <div class="pick-row">
           <el-select
+            ref="contactSel"
             v-model="form.contactId"
             class="pick-sel"
             placeholder="搜姓名或地址，攒得再多也找得到"
@@ -84,6 +86,7 @@
             remote
             :remote-method="searchContacts"
             :loading="contactLoading"
+            @change="onContactPicked"
           >
             <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
             <template #empty>
@@ -98,8 +101,17 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+      <div class="dlg-foot">
+        <span v-if="!form.id && sessionCount > 0" class="cnt">
+          本次已录 <b>{{ sessionCount }}</b> 条 · 下一条按「{{ form.direction }}」记
+        </span>
+        <span class="grow"></span>
+        <el-button @click="emit('update:modelValue', false)">{{ form.id ? '取消' : '完成' }}</el-button>
+        <el-button v-if="!form.id" ref="saveBtn" type="primary" :loading="saving" @click="onSave">
+          保存并下一条
+        </el-button>
+        <el-button v-else type="primary" :loading="saving" @click="onSave">保存</el-button>
+      </div>
     </template>
   </el-dialog>
 
@@ -125,7 +137,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
 import { contactOptions, createContact } from '../api/contact'
@@ -139,6 +151,10 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'saved'])
 
 const saving = ref(false)
+/* 连续录入：一轮下来记了几条，关窗清零 */
+const sessionCount = ref(0)
+const contactSel = ref(null)
+const saveBtn = ref(null)
 const contacts = ref([])
 const contactLoading = ref(false)
 const contactKeyword = ref('')
@@ -202,6 +218,7 @@ function onOpen() {
     version: null
   }
   Object.assign(form, props.record ? { ...base, ...props.record } : base)
+  sessionCount.value = 0
   searchContacts('')
 }
 
@@ -238,6 +255,16 @@ async function onSaveQuickContact() {
   }
 }
 
+/* 选完对象就把焦点交到「保存并下一条」，敲回车直接进下一条；
+   对象在表单最下面，正好是“最后一步”，键盘流不会串到下拉上 */
+function onContactPicked() {
+  if (form.id) return
+  nextTick(() => {
+    const el = saveBtn.value && saveBtn.value.$el
+    if (el && el.focus) el.focus()
+  })
+}
+
 async function onSave() {
   if (!form.contactId) {
     ElMessage.warning('请选择往来对象')
@@ -251,12 +278,34 @@ async function onSave() {
   try {
     if (form.id) {
       await updateRecord(form)
-    } else {
-      await createRecord(form)
+      ElMessage.success('保存成功')
+      emit('update:modelValue', false)
+      emit('saved')
+      return
     }
-    ElMessage.success('保存成功')
-    emit('update:modelValue', false)
+
+    /* 连续录入：照纸本一条条念，日期和方向留着，其余清空等下一条 */
+    await createRecord(form)
+    sessionCount.value += 1
+    const keepDate = form.recordDate
+    const keepDirection = form.direction
+    Object.assign(form, {
+      id: null,
+      contactId: null,
+      recordDate: keepDate,
+      reason: '',
+      giftCategory: '',
+      amount: null,
+      giftContent: '',
+      direction: keepDirection,
+      remark: '',
+      version: null
+    })
+    ElMessage.success(`已记下第 ${sessionCount.value} 条`)
     emit('saved')
+    searchContacts('')
+    await nextTick()
+    contactSel.value?.focus?.()
   } finally {
     saving.value = false
   }
@@ -331,6 +380,33 @@ async function onSave() {
   line-height: 1.5;
 }
 
+.dlg-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.dlg-foot .grow {
+  flex: 1;
+}
+
+.dlg-foot .el-button + .el-button {
+  margin-left: 0;
+}
+
+.dlg-foot .cnt {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.dlg-foot .cnt b {
+  color: var(--brand);
+  font-size: 14px;
+  margin: 0 2px;
+}
+
 @media (max-width: 768px) {
   /* 手机上把新建并排放会把下拉挤窄，改成下拉满宽、按钮整行更好点 */
   .pick-row {
@@ -341,6 +417,34 @@ async function onSave() {
   }
   .pick-new {
     flex: 1 1 100%;
+  }
+
+  /* 计数单独一行，两个按钮平分下一行，手指好点 */
+  .dlg-foot {
+    flex-wrap: wrap;
+  }
+  .dlg-foot .grow {
+    display: none;
+  }
+  .dlg-foot .cnt {
+    flex: 1 1 100%;
+    margin-bottom: 2px;
+  }
+  .dlg-foot .el-button {
+    flex: 1;
+  }
+}
+
+/* 手机上的弹层是底部抽屉，整层自己要滚。把底栏钉在抽屉底部，
+   录一条就能直接点「保存并下一条」，不用每次滑到底 */
+@media (max-width: 768px) {
+  :global(.record-dialog .el-dialog__footer) {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 12px 0 calc(10px + env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: 0 -10px 22px -14px rgba(30, 22, 80, 0.28);
   }
 }
 </style>
