@@ -42,20 +42,22 @@
 - 编排：Docker Compose
 - 容器清单（共 3 个）：
   1. `gift-mysql`：MySQL 8.0，独立数据持久化，仅容器内网访问，不对外暴露 3306。
-  2. `gift-backend`：Spring Boot 后端，基于 `openjdk:17-jdk-slim` 自建镜像，额外安装 `mysql-client` 以提供 `mysqldump` 用于网页备份；只读挂载证书目录与配置文件，只接收 Nginx 转发请求。
-  3. `gift-nginx`：自定义构建镜像（`nginx:alpine` + acme.sh），负责静态资源托管、HTTPS、反向代理、证书自动签发与续期。
+  2. `gift-backend`：Spring Boot 后端，基于 `eclipse-temurin:17-jdk` 自建镜像（多阶段构建：`maven` 层编译，运行层只带 JRE），额外安装 `mysql-client` 以提供 `mysqldump` 用于网页备份；只读挂载证书目录与配置文件，只接收 Nginx 转发请求。
+  3. `gift-nginx`：自定义构建镜像（`nginx:alpine` + openssl），负责静态资源托管、HTTPS、反向代理，并在证书缺失时生成自签名证书。
 - 对外端口：仅 `60020`（HTTPS），无 HTTP 对外入口。
-- 访问地址：`https://付费域名:60020`。
+- 访问地址：`https://<服务器IP或域名>:60020`。
 
 ### 2.4 证书方案
 
-- 证书来源：Let's Encrypt 免费可信证书。
-- 签发方式：acme.sh + DNS 验证，不依赖 80 端口。
-- 运行位置：acme.sh 运行在 nginx 容器内部。
-- 证书落盘位置：项目当前目录 `./nginx/cert/`（宿主机目录，可直接查看、备份、手动替换）。
-- 自动续期：续期成功后执行 `nginx -s reload` 热加载证书。
-- 证书文件：`fullchain.pem`、`privkey.pem`。
-- 说明：当前无对外 HTTP 端口，证书签发与续期只能走 DNS 验证；DNS 服务商 API 密钥通过容器环境变量注入，不写进代码提交仓库。
+- 证书来源：自签名（确定性方案，不依赖域名、DNS 服务商 API 与任何外部签发服务）。
+- 背景：域名在域名服务商管理员处，DNS API 密钥拿不到，ACME 的 DNS-01 与 HTTP-01/TLS-ALPN 均无法落地，因此放弃免费可信证书路线，改自签名。
+- 生成位置：`nginx` 容器启动时若 `./nginx/cert` 为空则自动生成；也可在宿主机执行 `./nginx/gen-cert.sh <域名> [IP]` 预先生成。
+- 证书落盘位置：宿主机 `./nginx/cert/`，挂载进容器 `/etc/nginx/cert`，可直接查看、替换、单独备份。
+- 证书文件：`fullchain.pem`、`privkey.pem`，有效期 3650 天。
+- 关键要求：必须写入 `subjectAltName`（`DNS:<域名>`、`IP:<服务器IP>`），只写 CN 会被现代浏览器直接判为无效。
+- 使用影响：浏览器首次访问提示「证书不受信任」，需手动「继续访问」；不影响 HTTPS 加密强度。
+- 后续可升级：拿到域名与 DNS 权限后，只需把 `nginx/start.sh` 的签发方式换回 ACME，其余配置与端口不变。
+
 
 ## 三、项目目录结构
 
@@ -113,7 +115,7 @@ gift-ledger/
 
 **备份包内容**（zip）：
 1. 数据库全量导出：`mysqldump` 导出的表结构 + 数据 SQL 文件，文件名带时间戳。
-2. 配置文件：`docker-compose.yml`、nginx 配置、Dockerfile、启动脚本，以及真实 `.env`（数据库密码、DNS 密钥，如存在）。
+2. 配置文件：`docker-compose.yml`、nginx 配置、Dockerfile、启动脚本，以及真实 `.env`（数据库密码、JWT 密钥）。
 3. 证书：`./nginx/cert/` 下的 `fullchain.pem`、`privkey.pem`。
 4. 备份信息文件：备份时间、数据库名、应用版本、文件清单。
 
@@ -183,8 +185,8 @@ gift-ledger/
 
 ## 八、风险备注
 
-- DNS 密钥、数据库密码通过环境变量注入，不得硬编码进配置并提交 Git。
-- DNS 验证依赖域名服务商 API 可用性，API 异常会导致证书续期失败。
+- 数据库密码与 JWT 密钥通过环境变量注入，不得硬编码进配置并提交 Git。
+- 自签名证书不被浏览器信任，需手动「继续访问」；如需免提示，只能拿到域名 + DNS 权限后改签可信证书。
 - 仅开放 `60020`，无 HTTP 入口，访问必须使用 HTTPS。
 - 网页备份包含证书私钥与 `.env` 敏感信息，下载后须妥善离线保管；该压缩包不得通过非安全渠道转发。
 - 后端镜像需额外安装 `mysql-client`，部署基线中 backend 由官方镜像改为自建镜像。
@@ -229,5 +231,7 @@ gift-ledger/
 
 ### 9.5 访问说明
 
-- 本沙箱未提供将动态 Web 应用（含登录态、数据库、备份下载）注册成公网可点链接的通道；本地验证经回环地址反代访问。
-- 正式对外使用时，按 Compose 基线在自有服务器部署，绑定付费域名，仅放行 `60020` HTTPS 对外访问。
+- 沙箱出口对公网隧道服务（cloudflared / serveo / bore / localtunnel / localhost.run）均不可用或限速到 40 秒以上，动态 Web 应用（含登录态、数据库、备份下载）无法通过公网链接直接访问。
+- 因此另外产出**演示实例**：`VITE_DEMO=1 VITE_SINGLE_FILE=1 npm run build` 生成的单文件 `index.html`，把示例数据内置在浏览器 localStorage，界面与交互完整（登录、增删改查、统计、导出 Excel、备份下载 zip），不依赖后端。
+- 演示实例仅用于查看交互与版式；真实系统按第五、二节 Compose 基线部署在自有服务器，绑 `60020` HTTPS 对外。
+

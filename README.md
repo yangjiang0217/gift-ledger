@@ -49,10 +49,18 @@
 
 ## 生产部署（Compose 基线）
 
-1. 复制 `.env.example` 为 `.env`，填入付费域名、数据库密码、DNS 服务商 API 密钥。
-2. `docker compose build` 构建自定义 nginx 镜像。
-3. `docker compose up -d` 启动三容器。
-4. 防火墙仅放行 `60020`（HTTPS），无 HTTP 对外入口；证书由 acme.sh 走 DNS 验证签发并自动续期。
+1. 复制 `.env.example` 为 `.env`，填入数据库密码、JWT 密钥、证书标识（`DOMAIN` / `SERVER_IP`）。
+2. 构建前端：`cd frontend && npm install && npm run build`，产物落到 `nginx/html`（不构建则页面为空白）。
+3. `docker compose build` 构建后端与 nginx 镜像（后端为多阶段构建，无需本机装 Maven）。
+4. `docker compose up -d` 启动三容器，浏览器访问 `https://<服务器IP>:60020`。
+5. 防火墙只放行 `60020`（HTTPS），不开放任何 HTTP 端口。
+6. 证书为自签名：`nginx` 容器启动时若 `./nginx/cert` 为空，会自动生成带 `subjectAltName` 的自签名证书并写入该目录（宿主机可直接查看、替换、单独备份）。也可在宿主机执行 `./nginx/gen-cert.sh <域名> [IP]` 预先生成。
+
+自签名证书的必然现象：浏览器首次访问会提示「证书无效 / 不是私密连接」，点「高级 → 继续访问」即可；这是自签名方案的成本，换取的是不依赖任何域名与 DNS 密钥。若后续拿到域名与 DNS 权限，把 `nginx/start.sh` 的签发方式替换为 ACME 即可，其余配置不变。
+
+## 演示实例（无后端）
+
+`VITE_DEMO=1 VITE_SINGLE_FILE=1 npm run build` 会产出一个把示例数据内置在浏览器里的单文件 `index.html`，可在没有后端和数据库时完整展示界面与操作（数据存浏览器 localStorage）。该构建仅供演示，正式使用请用默认构建。
 
 ## 备份说明
 

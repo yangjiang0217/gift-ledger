@@ -1,18 +1,26 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
     container_name: gift-mysql
     restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: gift_ledger
-      MYSQL_CHARSET: utf8mb4
+      TZ: Asia/Shanghai
     volumes:
       - ./mysql/data:/var/lib/mysql
+      # 首次启动自动建表与初始化数据
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
       - gift-net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   backend:
     build:
@@ -20,21 +28,25 @@ services:
     container_name: gift-backend
     restart: unless-stopped
     working_dir: /app
-    volumes:
-      - ./backend/app.jar:/app/app.jar
-      # 网页备份：只读挂载证书与配置文件，供打包进备份压缩包
-      - ./nginx/cert:/backup-src/cert:ro
-      - ./docker-compose.yml:/backup-src/config/docker-compose.yml:ro
-      - ./nginx/conf/nginx.conf:/backup-src/config/nginx.conf:ro
-      - ./nginx/Dockerfile:/backup-src/config/nginx.Dockerfile:ro
-      - ./nginx/start.sh:/backup-src/config/nginx-start.sh:ro
-      - ./.env:/backup-src/config/.env:ro
     environment:
-      - MYSQL_HOST=mysql
-      - MYSQL_DATABASE=gift_ledger
-      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: gift_ledger
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      # 备份打包时读取配置与证书的根目录（只读挂载，见下方 volumes）
+      BACKUP_SRC_DIR: /backup-src
+      TZ: Asia/Shanghai
+    volumes:
+      # 网页备份需要打包的配置与证书，全部只读挂载，后端无法改写
+      - ./docker-compose.yml:/backup-src/docker-compose.yml:ro
+      - ./nginx/conf/nginx.conf:/backup-src/nginx/conf/nginx.conf:ro
+      - ./nginx/Dockerfile:/backup-src/nginx/Dockerfile:ro
+      - ./nginx/start.sh:/backup-src/nginx/start.sh:ro
+      - ./nginx/cert:/backup-src/nginx/cert:ro
+      - ./.env:/backup-src/.env:ro
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     networks:
       - gift-net
 
@@ -44,16 +56,18 @@ services:
     container_name: gift-nginx
     restart: unless-stopped
     ports:
+      # 对外只暴露 HTTPS 60020，不映射任何 HTTP 端口
       - "60020:443"
     volumes:
-      - ./nginx/conf/nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx/conf/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # 证书落宿主机 ./nginx/cert：容器内缺失会自动生成并写回该目录，便于单独备份与替换
       - ./nginx/cert:/etc/nginx/cert
-      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/html:/usr/share/nginx/html:ro
     environment:
-      # 按域名服务商替换，示例为阿里云 DNS
-      - Ali_Key=${DNS_ALI_KEY}
-      - Ali_Secret=${DNS_ALI_SECRET}
-      - DOMAIN=${DOMAIN}
+      # 自签名证书的标识；填域名或留空，SERVER_IP 填服务器 IP 便于局域网访问时 SAN 匹配
+      DOMAIN: ${DOMAIN:-gift-ledger.local}
+      SERVER_IP: ${SERVER_IP:-}
+      TZ: Asia/Shanghai
     depends_on:
       - backend
     networks:
