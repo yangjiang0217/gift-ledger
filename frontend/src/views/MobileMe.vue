@@ -28,7 +28,7 @@
       <button type="button" class="cell" @click="router.push('/users')">
         <span class="cell-main">
           <span class="cell-title">用户管理</span>
-          <span class="cell-desc">家庭最多 5 个账号，按角色分配权限</span>
+          <span class="cell-desc">按角色分配权限，不用了随时停用</span>
         </span>
         <span class="cell-extra arrow">›</span>
       </button>

@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">用户管理</h2>
-        <p class="page-sub">家里最多 5 个账号，按角色分配权限</p>
+        <p class="page-sub">按角色分配权限，加几个都行，不用了随时停用</p>
       </div>
       <el-button type="primary" @click="openCreate">新增用户</el-button>
     </div>

@@ -22,7 +22,7 @@
 
       <div class="side-foot">
         <span class="dot"></span>
-        <span>家庭共享 · 最多 5 人</span>
+        <span>家庭共享</span>
       </div>
     </aside>
 
