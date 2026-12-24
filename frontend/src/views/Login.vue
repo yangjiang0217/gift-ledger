@@ -119,9 +119,9 @@ async function onLogin() {
   padding: 56px 64px;
   overflow: hidden;
   background:
-    radial-gradient(900px 480px at 12% 18%, #e9f3ef 0%, rgba(233, 243, 239, 0) 62%),
-    radial-gradient(700px 420px at 88% 82%, #fbeee5 0%, rgba(251, 238, 229, 0) 60%),
-    #f2efe8;
+    radial-gradient(900px 480px at 12% 18%, #eeebff 0%, rgba(238, 235, 255, 0) 62%),
+    radial-gradient(700px 420px at 88% 82%, #e2fbf6 0%, rgba(226, 251, 246, 0) 60%),
+    #f5f3fd;
 }
 
 .brand::after {
@@ -131,7 +131,7 @@ async function onLogin() {
   width: 340px;
   height: 340px;
   border-radius: 50%;
-  border: 1px solid rgba(216, 207, 192, 0.45);
+  border: 1px solid rgba(196, 188, 232, 0.45);
 }
 
 .brand-inner {
@@ -260,7 +260,7 @@ async function onLogin() {
   margin-bottom: 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fbfaf7;
+  background: #faf9ff;
   font-family: inherit;
   font-size: 13px;
   color: var(--ink-2);
@@ -270,7 +270,7 @@ async function onLogin() {
 }
 
 .demo-row:hover {
-  border-color: #cddcd6;
+  border-color: #cfc7f2;
   background: var(--brand-soft);
 }
 
@@ -316,7 +316,7 @@ async function onLogin() {
   width: 520px;
   height: 520px;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 42%, rgba(47, 158, 126, 0.34), rgba(47, 158, 126, 0) 68%);
+  background: radial-gradient(circle at 42% 42%, rgba(123, 92, 255, 0.36), rgba(123, 92, 255, 0) 68%);
   filter: blur(6px);
   pointer-events: none;
 }
@@ -329,14 +329,14 @@ async function onLogin() {
   font-size: 42px;
   font-weight: 800;
   letter-spacing: -1.8px;
-  background: linear-gradient(120deg, #14372e 0%, #1f6f5c 45%, #2f9e7e 100%);
+  background: linear-gradient(120deg, #4a2ed6 0%, #7b5cff 46%, #2ee6c8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .brand-mark .dot {
-  box-shadow: 0 8px 20px -10px rgba(31, 111, 92, 0.9);
+  box-shadow: 0 8px 20px -10px rgba(108, 92, 231, 0.6);
 }
 
 .points li::before {
@@ -352,7 +352,7 @@ async function onLogin() {
   backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow:
-    0 30px 70px -42px rgba(28, 25, 23, 0.55),
+    0 30px 70px -42px rgba(30, 22, 80, 0.5),
     0 1px 0 rgba(255, 255, 255, 0.9) inset;
   animation: rise-in 0.55s var(--ease-out) 0.08s both;
 }
@@ -374,7 +374,7 @@ async function onLogin() {
 
 .demo-row:hover {
   transform: translateX(2px);
-  box-shadow: 0 8px 20px -16px rgba(28, 25, 23, 0.5);
+  box-shadow: 0 8px 20px -16px rgba(30, 22, 80, 0.45);
 }
 
 /* 窄屏：只保留表单 */

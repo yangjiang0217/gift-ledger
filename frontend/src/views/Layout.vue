@@ -200,7 +200,7 @@ function onLogout() {
   flex-direction: column;
   gap: 18px;
   padding: 20px 14px;
-  background: linear-gradient(180deg, #fffdfa, #fbf8f3);
+  background: linear-gradient(180deg, #ffffff, #f4f1fe);
   border-right: 1px solid rgba(234, 230, 223, 0.9);
 }
 
@@ -215,8 +215,9 @@ function onLogout() {
   position: relative;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
-  background: var(--brand);
+  border-radius: 7px;
+  background: var(--grad-brand);
+  box-shadow: 0 6px 14px -8px rgba(108, 92, 231, 0.7);
 }
 
 .mark::after {
@@ -228,7 +229,7 @@ function onLogout() {
   height: 9px;
   border-radius: 3px;
   background: var(--accent);
-  border: 2px solid #fffdfa;
+  border: 2px solid #fdfcff;
 }
 
 .brand .name {
@@ -311,7 +312,7 @@ function onLogout() {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 24px;
-  background: rgba(252, 250, 247, 0.94);
+  background: rgba(253, 252, 255, 0.94);
   border-bottom: 1px solid rgba(234, 230, 223, 0.8);
   position: sticky;
   top: 0;
@@ -334,7 +335,7 @@ function onLogout() {
   color: #fff;
   font-weight: 700;
   font-size: 14px;
-  box-shadow: 0 6px 16px -8px rgba(31, 111, 92, 0.8);
+  box-shadow: 0 6px 16px -8px rgba(108, 92, 231, 0.55);
 }
 
 .meta {
@@ -403,7 +404,7 @@ function onLogout() {
   height: 50px;
   padding: 0 12px;
   padding-top: env(safe-area-inset-top);
-  background: rgba(250, 249, 246, 0.96);
+  background: rgba(252, 250, 255, 0.96);
   border-bottom: 1px solid rgba(234, 230, 223, 0.7);
 }
 
@@ -459,7 +460,7 @@ function onLogout() {
   color: #fff;
   font-weight: 700;
   font-size: 13px;
-  box-shadow: 0 6px 14px -8px rgba(31, 111, 92, 0.85);
+  box-shadow: 0 6px 14px -8px rgba(108, 92, 231, 0.6);
 }
 
 .app-main {
@@ -498,11 +499,11 @@ function onLogout() {
   gap: 2px;
   padding: 5px;
   border-radius: 26px;
-  background: rgba(255, 254, 252, 0.97);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid rgba(255, 255, 255, 0.7);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 18px 40px -18px rgba(28, 25, 23, 0.42);
+    0 18px 40px -18px rgba(30, 22, 80, 0.42);
 }
 
 .tab {
@@ -535,7 +536,7 @@ function onLogout() {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(47, 158, 126, 0.24), rgba(47, 158, 126, 0) 70%);
+  background: radial-gradient(circle, rgba(123, 92, 255, 0.28), rgba(123, 92, 255, 0) 70%);
 }
 
 .tab .tlabel {
@@ -545,7 +546,7 @@ function onLogout() {
 
 .tab.active {
   color: var(--brand);
-  background: linear-gradient(180deg, rgba(47, 158, 126, 0.1), rgba(47, 158, 126, 0.02));
+  background: linear-gradient(180deg, rgba(123, 92, 255, 0.14), rgba(46, 230, 200, 0.06));
 }
 
 .tab.active .ico {
@@ -557,6 +558,6 @@ function onLogout() {
 }
 
 .tab:active {
-  background: rgba(31, 111, 92, 0.06);
+  background: rgba(108, 92, 231, 0.09);
 }
 </style>

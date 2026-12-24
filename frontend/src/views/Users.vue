@@ -178,8 +178,8 @@ onMounted(load)
   border-radius: 7px;
   font-size: 12px;
   font-weight: 550;
-  background: #f2efe9;
-  color: #7a6f60;
+  background: #f4f2fe;
+  color: #7d76a6;
   flex: none;
 }
 
@@ -221,8 +221,8 @@ onMounted(load)
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: #f1efe9;
-  color: #7a6f60;
+  background: #f4f2fe;
+  color: #7d76a6;
   font-weight: 650;
 }
 

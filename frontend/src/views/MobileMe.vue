@@ -129,8 +129,8 @@ function onLogout() {
   border-radius: 7px;
   font-size: 11.5px;
   font-weight: 550;
-  background: #f2efe9;
-  color: #7a6f60;
+  background: #f4f2fe;
+  color: #7d76a6;
 }
 
 .chip.admin {
