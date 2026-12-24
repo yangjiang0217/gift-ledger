@@ -362,7 +362,9 @@ onBeforeUnmount(() => {
 .duo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
+  /* 面板间距靠全局 .panel + .panel，.duo 不是 .panel，得自己补上 */
+  margin-top: 16px;
 }
 
 .chips {
@@ -468,7 +470,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 292px;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   align-items: stretch;
 }
 
