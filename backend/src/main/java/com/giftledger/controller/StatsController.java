@@ -5,6 +5,7 @@ import com.giftledger.dto.ContactStatVO;
 import com.giftledger.dto.GroupStatVO;
 import com.giftledger.dto.MonthStatVO;
 import com.giftledger.dto.OverviewVO;
+import com.giftledger.dto.YearStatVO;
 import com.giftledger.service.StatsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,5 +47,11 @@ public class StatsController {
     @GetMapping("/by-month")
     public Result<List<MonthStatVO>> byMonth() {
         return Result.ok(statsService.byMonth());
+    }
+
+    /** 按年汇总 */
+    @GetMapping("/by-year")
+    public Result<List<YearStatVO>> byYear() {
+        return Result.ok(statsService.byYear());
     }
 }

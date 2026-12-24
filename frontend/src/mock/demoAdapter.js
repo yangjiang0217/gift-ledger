@@ -8,7 +8,7 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v3'
+const DB_KEY = 'gift_ledger_demo_db_v4'
 
 const DEMO_USERS = [
   { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin' },
@@ -32,9 +32,12 @@ function seedDb() {
       { id: 6, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '' },
       { id: 5, contactId: 5, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '赵六家孩子满月' },
       { id: 4, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '幸福小区那位张三' },
-      { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '' }
+      { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '' },
+      // 放两条去年的，按年汇总才有对比
+      { id: 2, contactId: 3, recordDate: '2025-10-01', reason: '过节', giftCategory: '礼品', amount: 300, giftContent: '大闸蟹券', direction: '收到', remark: '' },
+      { id: 1, contactId: 5, recordDate: '2025-05-20', reason: '结婚', giftCategory: '现金', amount: 600, giftContent: '红包', direction: '送出', remark: '赵六结婚' }
     ],
-    seq: { contact: 6, record: 9, user: 4 }
+    seq: { contact: 6, record: 10, user: 4 }
   }
 }
 
@@ -437,6 +440,20 @@ function groupBy(db, field, params, emptyLabel) {
   return top
 }
 
+function byYear(db) {
+  const map = new Map()
+  db.records.forEach((r) => {
+    const year = String(r.recordDate || '').slice(0, 4)
+    if (!year) return
+    if (!map.has(year)) map.set(year, { year, count: 0, totalIn: 0, totalOut: 0 })
+    const item = map.get(year)
+    item.count += 1
+    if (r.direction === '收到') item.totalIn = round2(item.totalIn + Number(r.amount || 0))
+    else item.totalOut = round2(item.totalOut + Number(r.amount || 0))
+  })
+  return Array.from(map.values()).sort((a, b) => (a.year < b.year ? -1 : 1))
+}
+
 function byMonth(db) {
   const map = new Map()
   db.records.forEach((r) => {
@@ -635,6 +652,7 @@ function handle(config) {
   if (url === '/stats/overview') return ok(overview(db))
   if (url === '/stats/by-contact') return ok(byContact(db, params))
   if (url === '/stats/by-month') return ok(byMonth(db))
+  if (url === '/stats/by-year') return ok(byYear(db))
   if (url === '/stats/by-reason') return ok(groupBy(db, 'reason', params, '未填写事由'))
   if (url === '/stats/by-category') return ok(groupBy(db, 'giftCategory', params, '未分类'))
 

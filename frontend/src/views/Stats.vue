@@ -118,6 +118,34 @@
       <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
     </div>
 
+    <div class="panel">
+      <h3 class="block-title">
+        按年汇总
+        <span class="hint">一年一行，看这几年人情往来的起落</span>
+      </h3>
+      <div v-if="yearStats.length" class="bars stagger">
+        <div v-for="row in yearStats" :key="row.year" class="bar-row">
+          <div class="bar-head">
+            <span class="name num">{{ row.year }} 年</span>
+            <span class="count num">{{ row.count }} 笔</span>
+            <span class="amounts num">
+              <em v-if="row.totalIn > 0" class="in">收 {{ fmt(row.totalIn) }}</em>
+              <em v-if="row.totalOut > 0" class="out">送 {{ fmt(row.totalOut) }}</em>
+            </span>
+          </div>
+          <div class="bar-track">
+            <div class="bar in" :style="{ width: pct(row.totalIn, yearMax) }">
+              <span v-if="row.totalIn > 0" class="bar-val num">收 {{ fmt(row.totalIn) }}</span>
+            </div>
+            <div class="bar out" :style="{ width: pct(row.totalOut, yearMax) }">
+              <span v-if="row.totalOut > 0" class="bar-val num">送 {{ fmt(row.totalOut) }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else :image-size="70" description="还没有跨年的记录 🌱" />
+    </div>
+
     <div class="duo">
       <div class="panel">
         <h3 class="block-title">
@@ -177,7 +205,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { overview as fetchOverview, byContact, byMonth, byReason, byCategory } from '../api/stats'
+import { overview as fetchOverview, byContact, byMonth, byYear, byReason, byCategory } from '../api/stats'
 import { contactOptions as fetchContactOptions } from '../api/contact'
 
 const loading = ref(false)
@@ -185,6 +213,7 @@ const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0, unknownAmountCoun
 const reasonStats = ref([])
 const categoryStats = ref([])
 const monthStats = ref([])
+const yearStats = ref([])
 
 const router = useRouter()
 const contactOptions = ref([])
@@ -256,6 +285,9 @@ const reasonMax = computed(() =>
 const monthMax = computed(() =>
   Math.max(1, ...monthStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
 )
+const yearMax = computed(() =>
+  Math.max(1, ...yearStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
+)
 
 function fmt(v) {
   return v == null ? '0.00' : Number(v).toFixed(2)
@@ -308,6 +340,7 @@ async function load() {
     reasonStats.value = await byReason({ limit: 12 })
     categoryStats.value = await byCategory({ limit: 12 })
     monthStats.value = await byMonth()
+    yearStats.value = await byYear()
     searchContacts('')
   } finally {
     loading.value = false

@@ -10,3 +10,4 @@ export const byReason = (params) => request.get('/stats/by-reason', { params })
 export const byCategory = (params) => request.get('/stats/by-category', { params })
 
 export const byMonth = () => request.get('/stats/by-month')
+export const byYear = () => request.get('/stats/by-year')

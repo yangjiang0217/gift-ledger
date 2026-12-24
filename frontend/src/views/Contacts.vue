@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <div v-loading="loading" class="grid">
+    <div v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
       <article v-for="row in list" :key="row.id" class="person-card">
         <header class="head">
           <span class="avatar">{{ (row.name || '?').slice(0, 1) }}</span>
@@ -444,6 +444,10 @@ onUnmounted(() => {
   .grid::-webkit-scrollbar {
     width: 0;
     height: 0;
+  }
+  /* 没有分页条时，最后一张卡片的下方要自己让开底部 Tab，否则编辑/删除被挡住 */
+  .grid.no-pager {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
   .person-card {
     padding: 14px;

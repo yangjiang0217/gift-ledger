@@ -5,6 +5,7 @@ import com.giftledger.dto.ContactStatVO;
 import com.giftledger.dto.GroupStatVO;
 import com.giftledger.dto.MonthStatVO;
 import com.giftledger.dto.OverviewVO;
+import com.giftledger.dto.YearStatVO;
 import com.giftledger.entity.Contact;
 import com.giftledger.entity.GiftRecord;
 import com.giftledger.mapper.ContactMapper;
@@ -27,6 +28,7 @@ public class StatsService {
     private static final String IN = "收到";
     private static final String OUT = "送出";
     private static final DateTimeFormatter MONTH_FMT = DateTimeFormatter.ofPattern("yyyy-MM");
+    private static final DateTimeFormatter YEAR_FMT = DateTimeFormatter.ofPattern("yyyy");
 
     public OverviewVO overview() {
         List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
@@ -155,6 +157,33 @@ public class StatsService {
         }
         result.add(other);
         return result;
+    }
+
+    /**
+     * 按年汇总：一年一行，跨年对比用。
+     */
+    public List<YearStatVO> byYear() {
+        List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
+        Map<String, YearStatVO> grouped = new TreeMap<>();
+        for (GiftRecord r : records) {
+            if (r.getRecordDate() == null) {
+                continue;
+            }
+            String year = r.getRecordDate().format(YEAR_FMT);
+            YearStatVO stat = grouped.computeIfAbsent(year, y -> {
+                YearStatVO v = new YearStatVO();
+                v.setYear(y);
+                return v;
+            });
+            BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
+            stat.setCount(stat.getCount() + 1);
+            if (IN.equals(r.getDirection())) {
+                stat.setTotalIn(stat.getTotalIn().add(amount));
+            } else if (OUT.equals(r.getDirection())) {
+                stat.setTotalOut(stat.getTotalOut().add(amount));
+            }
+        }
+        return new ArrayList<>(grouped.values());
     }
 
     public List<MonthStatVO> byMonth() {
