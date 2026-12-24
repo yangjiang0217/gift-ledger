@@ -100,6 +100,14 @@ function loadDb() {
           })
           localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
+        // 老库里的只读演示账号是停用状态，一次性放开，让「只读视角」能直接点进去看（之后手动停用不会被反复改回）
+        if (!db.flags) db.flags = {}
+        if (!db.flags.viewerDemoUnlocked && Array.isArray(db.users)) {
+          const v = db.users.find((u) => u.role === 'viewer')
+          if (v && v.status === 0) v.status = 1
+          db.flags.viewerDemoUnlocked = true
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
         // 老库没有操作日志：建空列表并留一条说明，进页面不会以为功能没做
         if (!Array.isArray(db.logs) || db.logs.length === 0) {
           db.logs = [
