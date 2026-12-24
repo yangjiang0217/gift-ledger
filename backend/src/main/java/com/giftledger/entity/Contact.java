@@ -26,6 +26,9 @@ public class Contact {
     /** 备注 */
     private String remark;
 
+    /** 状态：1 启用 / 0 停用。对象不物理删除，停用后不再出现在选择列表，历史记录照常显示 */
+    private Integer status;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

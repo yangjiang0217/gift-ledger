@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS contact (
   name       VARCHAR(50)  NOT NULL COMMENT '往来对象姓名（可能重名）',
   address    VARCHAR(200) NOT NULL DEFAULT '' COMMENT '对方地址：同名对象靠地址区分，必填项按业务规则校验',
   remark     VARCHAR(500) COMMENT '备注',
+  status     TINYINT NOT NULL DEFAULT 1
+             COMMENT '状态：1 启用 / 0 停用。对象不删除，停用后不再出现在选择列表，历史记录照常显示',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   UNIQUE KEY uk_contact_name_address (name, address) COMMENT '姓名+地址唯一，防止同一个对象重复建档',
@@ -64,3 +66,25 @@ CREATE TABLE IF NOT EXISTS gift_record (
   CONSTRAINT fk_record_contact FOREIGN KEY (contact_id) REFERENCES contact(id) ON DELETE RESTRICT,
   CONSTRAINT fk_record_creator FOREIGN KEY (creator_id) REFERENCES sys_user(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='人情往来记录表';
+
+-- ---------------------------------------------------------------------
+-- 操作日志表
+-- 所有写操作、登录、备份与导出都会落一条，只有管理员能查
+-- 不建外键：账号停用或对象删除后，日志里的痕迹要留着
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS op_log (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+  user_id     BIGINT       COMMENT '操作人用户ID，登录失败时为空',
+  username    VARCHAR(50)  COMMENT '操作人账号，登录失败时为尝试登录的账号',
+  real_name   VARCHAR(50)  COMMENT '操作人姓名，按当时的值留存',
+  action      VARCHAR(32)  NOT NULL COMMENT '操作编码：AUTH_LOGIN / RECORD_CREATE / USER_DISABLE 等',
+  target_type VARCHAR(20)  COMMENT '对象类型：RECORD 记录 / CONTACT 对象 / USER 账号 / AUTH 登录 / BACKUP 备份',
+  target_id   BIGINT       COMMENT '对象ID，没有具体对象时为空',
+  detail      VARCHAR(500) COMMENT '中文详情，直接给人看',
+  ip          VARCHAR(64)  COMMENT '来源IP，取 X-Forwarded-For 第一段',
+  result      TINYINT      NOT NULL DEFAULT 1 COMMENT '结果：1 成功 / 0 失败',
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+  INDEX idx_oplog_created (created_at),
+  INDEX idx_oplog_user (user_id),
+  INDEX idx_oplog_action (action)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';

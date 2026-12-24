@@ -21,15 +21,22 @@
           :prefix-icon="Search"
         />
         <span class="tip">姓名可能重名，同名对象靠地址区分</span>
+        <label class="show-off">
+          <el-switch v-model="showDisabled" size="small" @change="reload" />
+          <span>显示已停用</span>
+        </label>
       </div>
     </div>
 
     <div v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
-      <article v-for="row in list" :key="row.id" class="person-card">
+      <article v-for="row in list" :key="row.id" class="person-card" :class="{ off: row.status === 0 }">
         <header class="head">
           <span class="avatar">{{ (row.name || '?').slice(0, 1) }}</span>
           <div class="ident">
-            <h3>{{ row.name }}</h3>
+            <h3>
+              {{ row.name }}
+              <em v-if="row.status === 0" class="off-tag">已停用</em>
+            </h3>
             <span class="addr" :class="{ none: !row.address }">
               {{ row.address || '未填地址' }}
             </span>
@@ -52,7 +59,10 @@
 
         <footer v-if="writable" class="actions">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+          <el-button v-if="row.status === 0" link type="success" @click="onToggleStatus(row, 1)">
+            恢复启用
+          </el-button>
+          <el-button v-else link type="warning" @click="onToggleStatus(row, 0)">停用</el-button>
         </footer>
       </article>
 
@@ -105,7 +115,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import { pageContacts, createContact, updateContact, deleteContact } from '../api/contact'
+import { pageContacts, createContact, updateContact, changeContactStatus } from '../api/contact'
 import { byContact } from '../api/stats'
 
 const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -118,6 +128,8 @@ const keyword = ref('')
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = 24
+// 对象不删除，只有停用；默认只看启用的，需要时手动放开
+const showDisabled = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const form = reactive({ id: null, name: '', address: '', remark: '' })
@@ -134,7 +146,8 @@ async function load() {
     const data = await pageContacts({
       pageNum: pageNum.value,
       pageSize,
-      keyword: keyword.value || undefined
+      keyword: keyword.value || undefined,
+      includeDisabled: showDisabled.value ? 'true' : 'false'
     })
     list.value = data.records || []
     total.value = data.total || 0
@@ -174,6 +187,12 @@ watch(keyword, () => {
 
 watch(pageNum, () => load())
 
+/* 切换“显示已停用”时回到第一页重查 */
+function reload() {
+  pageNum.value = 1
+  load()
+}
+
 function openCreate() {
   Object.assign(form, { id: null, name: '', address: '', remark: '' })
   dialogVisible.value = true
@@ -211,22 +230,28 @@ async function onSave() {
   }
 }
 
-async function onDelete(row) {
+/* 对象不物理删除：日志里引用了对象姓名与地址，删掉就悬空；停用后历史记录照常显示 */
+async function onToggleStatus(row, status) {
+  const off = status === 0
   await ElMessageBox.confirm(
-    `确定删除对象「${row.name}」吗？若已有往来记录，需先处理这些记录。`,
-    '删除对象',
-    { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
+    off
+      ? `确定停用「${row.name}」吗？停用后记账时选不到它，已有的往来记录仍会正常显示，随时可以恢复启用。`
+      : `确定恢复启用「${row.name}」吗？恢复后记账时可以重新选到它。`,
+    off ? '停用对象' : '恢复启用',
+    { type: 'warning', confirmButtonText: off ? '确定停用' : '确定启用', cancelButtonText: '取消' }
   )
   try {
-    await deleteContact(row.id)
-    ElMessage.success('已删除')
-    if (list.value.length === 1 && pageNum.value > 1) {
+    await changeContactStatus(row.id, status)
+    ElMessage.success(off ? '已停用' : '已启用')
+    // 停用后本页可能少一条，补一次加载；只看启用时把最后一条停掉就回到上一页
+    if (off && !showDisabled.value && list.value.length === 1 && pageNum.value > 1) {
       pageNum.value -= 1
+      load()
     } else {
       load()
     }
   } catch (e) {
-    // 后端已给出原因（如存在关联记录）
+    // 拦截器已提示原因
   }
 }
 
@@ -259,6 +284,17 @@ onUnmounted(() => {
   color: var(--ink-3);
 }
 
+.search-bar .show-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  cursor: pointer;
+  user-select: none;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
@@ -283,6 +319,24 @@ onUnmounted(() => {
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
   transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+}
+
+/* 停用的对象弱化显示，一眼能区分但不消失 */
+.person-card.off {
+  opacity: 0.72;
+  background: #fbfaff;
+}
+
+.off-tag {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: var(--ink-3);
+  background: rgba(155, 150, 184, 0.16);
+  vertical-align: middle;
 }
 
 .person-card:hover {

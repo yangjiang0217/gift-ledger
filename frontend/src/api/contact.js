@@ -9,4 +9,6 @@ export const contactOptions = (keyword, limit = 20) =>
 
 export const createContact = (data) => request.post('/contacts', data)
 export const updateContact = (data) => request.put('/contacts', data)
-export const deleteContact = (id) => request.delete(`/contacts/${id}`)
+/* 对象不删除，只停用/恢复：status 0 停用、1 启用 */
+export const changeContactStatus = (id, status) =>
+  request.put(`/contacts/${id}/status`, null, { params: { status } })

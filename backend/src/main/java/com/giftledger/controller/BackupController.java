@@ -2,6 +2,7 @@ package com.giftledger.controller;
 
 import com.giftledger.security.PermissionGuard;
 import com.giftledger.service.BackupService;
+import com.giftledger.service.OpLogService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import java.time.format.DateTimeFormatter;
 public class BackupController {
 
     private final BackupService backupService;
+    private final OpLogService opLogService;
 
     @GetMapping("/download")
     public void download(HttpServletResponse response) throws Exception {
@@ -33,5 +35,7 @@ public class BackupController {
         response.setHeader("Content-Disposition", "attachment; filename=" + fileName + ".zip");
 
         backupService.writeBackup(response.getOutputStream());
+        // 备份包含数据库与证书私钥，是谁下载的必须留痕
+        opLogService.record(OpLogService.BACKUP_DOWNLOAD, "BACKUP", null, "下载一键备份包（数据库 + 配置 + 证书）");
     }
 }

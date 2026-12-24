@@ -17,15 +17,20 @@ import java.util.List;
 public class ContactService {
 
     private final ContactMapper contactMapper;
+    private final OpLogService opLogService;
 
     /**
      * 对象可能有几百上千个，列表一律分页；keyword 同时匹配姓名与地址。
      */
-    public Page<Contact> page(int pageNum, int pageSize, String keyword) {
+    public Page<Contact> page(int pageNum, int pageSize, String keyword, boolean includeDisabled) {
         LambdaQueryWrapper<Contact> qw = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
             String kw = keyword.trim();
             qw.and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw));
+        }
+        // 默认只看启用的；已停用的要显式要，避免误选到停用对象
+        if (!includeDisabled) {
+            qw.eq(Contact::getStatus, 1);
         }
         qw.orderByDesc(Contact::getUpdatedAt).orderByDesc(Contact::getId);
         return contactMapper.selectPage(new Page<>(pageNum, pageSize), qw);
@@ -40,6 +45,8 @@ public class ContactService {
             String kw = keyword.trim();
             qw.and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw));
         }
+        // 记账选对象时只给启用的
+        qw.eq(Contact::getStatus, 1);
         qw.orderByDesc(Contact::getUpdatedAt).last("LIMIT " + Math.max(1, Math.min(limit, 50)));
         return contactMapper.selectList(qw);
     }
@@ -50,6 +57,7 @@ public class ContactService {
             qw.and(w -> w.like(Contact::getName, keyword)
                     .or().like(Contact::getAddress, keyword));
         }
+        qw.eq(Contact::getStatus, 1);
         qw.orderByDesc(Contact::getUpdatedAt);
         return contactMapper.selectList(qw);
     }
@@ -58,7 +66,9 @@ public class ContactService {
         PermissionGuard.requireWritable();
         normalizeAndCheck(contact, null);
         contact.setId(null);
+        contact.setStatus(1);
         contactMapper.insert(contact);
+        opLogService.record(OpLogService.CONTACT_CREATE, "CONTACT", contact.getId(), describe(contact));
         return contact.getId();
     }
 
@@ -71,6 +81,7 @@ public class ContactService {
         if (contactMapper.updateById(contact) == 0) {
             throw new BizException("联系人不存在");
         }
+        opLogService.record(OpLogService.CONTACT_UPDATE, "CONTACT", contact.getId(), describe(contact));
     }
 
     /**
@@ -102,20 +113,38 @@ public class ContactService {
         boolean duplicated = sameName.stream()
                 .anyMatch(c -> contact.getAddress().equals(c.getAddress()));
         if (duplicated) {
-            throw new BizException("同名同地址的对象已存在，请直接使用已有对象");
+            throw new BizException("同名同地址的对象已存在，若它是已停用的，请先在对象页恢复启用");
         }
     }
 
-    public void delete(Long id) {
+    /** 日志详情：姓名（地址） */
+    private String describe(Contact c) {
+        if (c == null) {
+            return "对象未知";
+        }
+        return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+    }
+
+    /**
+     * 对象也不物理删除：日志里引用了对象姓名与地址，删掉就悬空了。
+     * 停用后不再出现在选择列表与默认列表，历史记录照常显示，可随时恢复启用。
+     */
+    public void changeStatus(Long id, Integer status) {
         PermissionGuard.requireWritable();
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BizException("状态值不合法");
+        }
         Contact exist = contactMapper.selectById(id);
         if (exist == null) {
-            throw new BizException("联系人不存在");
+            throw new BizException("对象不存在");
         }
-        try {
-            contactMapper.deleteById(id);
-        } catch (Exception e) {
-            throw new BizException("该联系人下仍有关联记录，无法删除");
+        if (status == 0 && exist.getStatus() != null && exist.getStatus() == 0) {
+            return;
         }
+        exist.setStatus(status);
+        contactMapper.updateById(exist);
+        opLogService.record(status == 0 ? OpLogService.CONTACT_DISABLE : OpLogService.CONTACT_ENABLE,
+                "CONTACT", exist.getId(),
+                (status == 0 ? "停用对象：" : "启用对象：") + describe(exist));
     }
 }

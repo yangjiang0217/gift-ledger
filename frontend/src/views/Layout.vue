@@ -214,6 +214,11 @@ const menus = computed(() => {
       label: '用户管理',
       icon: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7" r="3.2"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>'
     })
+    list.push({
+      path: '/logs',
+      label: '操作日志',
+      icon: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="16" rx="2.4"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg>'
+    })
   }
   return list
 })
@@ -248,7 +253,7 @@ function onQuickSaved() {
 const isTabPage = computed(() => tabs.some((t) => t.path === route.path))
 
 /* 列表页自己内部滚动，页面本身不滚 */
-const fillPage = computed(() => ['/records', '/contacts'].includes(route.path))
+const fillPage = computed(() => ['/records', '/contacts', '/logs'].includes(route.path))
 
 function isActive(tab) {
   if (tab.path === '/me') return route.path === '/me' || route.path === '/users'

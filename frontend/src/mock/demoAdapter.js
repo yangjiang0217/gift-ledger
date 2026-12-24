@@ -18,15 +18,22 @@ const DEFAULT_USERS = [
   { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 0, avatar: 'g6' }
 ]
 
+/* 种子日志的时间按“今天”生成，看起来才像刚用过 */
+function seedTime(minusMinutes) {
+  const d = new Date(Date.now() - minusMinutes * 60000)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 function seedDb() {
   return {
     // 姓名会重名，用地址区分：这里刻意放了两个「张三」
     contacts: [
-      { id: 1, name: '张三', address: '幸福小区 3-2-501', remark: '大舅' },
-      { id: 2, name: '李四', address: '光明路 12 号 2 单元', remark: '老同事' },
-      { id: 3, name: '王五', address: '金山花园 9-1-302', remark: '邻居' },
-      { id: 4, name: '张三', address: '南湖新村 6-3-101', remark: '表哥，与上面同名' },
-      { id: 5, name: '赵六', address: '城西公寓 A 座 1801', remark: '' }
+      { id: 1, name: '张三', address: '幸福小区 3-2-501', remark: '大舅', status: 1 },
+      { id: 2, name: '李四', address: '光明路 12 号 2 单元', remark: '老同事', status: 1 },
+      { id: 3, name: '王五', address: '金山花园 9-1-302', remark: '邻居', status: 1 },
+      { id: 4, name: '张三', address: '南湖新村 6-3-101', remark: '表哥，与上面同名', status: 1 },
+      { id: 5, name: '赵六', address: '城西公寓 A 座 1801', remark: '', status: 1 }
     ],
     records: [
       { id: 8, contactId: 2, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '' },
@@ -42,7 +49,11 @@ function seedDb() {
     ],
     // 账号跟着库一起存，停用状态刷新后还在
     users: DEFAULT_USERS.map((u) => ({ ...u })),
-    seq: { contact: 6, record: 15, user: 4 }
+    // 操作日志：演示版把写操作、登录、导出、备份都记在这里
+    logs: [
+      { id: 1, userId: 1, username: 'admin', realName: '爸爸', action: 'AUTH_LOGIN', targetType: 'AUTH', targetId: 1, detail: '登录成功', ip: '本机浏览器', result: 1, createdAt: seedTime(0) }
+    ],
+    seq: { contact: 6, record: 15, user: 4, log: 2 }
   }
 }
 
@@ -62,6 +73,22 @@ function loadDb() {
             }
           })
           if (dirty) localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        // 老库的对象没有停用字段，统一补成启用
+        if (Array.isArray(db.contacts) && db.contacts.some((c) => c.status === undefined)) {
+          db.contacts.forEach((c) => {
+            if (c.status === undefined) c.status = 1
+          })
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        // 老库没有操作日志，补一个空列表与自增位，不重置已有数据
+        if (!Array.isArray(db.logs)) {
+          db.logs = []
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        if (db.seq && !db.seq.log) {
+          db.seq.log = 1
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
         return db
       }
@@ -485,6 +512,68 @@ function byMonth(db) {
   return Array.from(map.values()).sort((a, b) => (a.month < b.month ? -1 : 1))
 }
 
+/* ---------------- 操作日志 ---------------- */
+
+// 演示版日志存在浏览器 localStorage 里，容量有限，只保留最近 2000 条；
+// 正式环境日志落在 MySQL 的 op_log 表，全量保留、只增不删
+const LOG_LIMIT = 2000
+
+function nowText() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+/**
+ * 记一条操作日志。内部不写盘，调用方在 saveDb 之前调用即可一次落盘。
+ * extra 可带 result / targetType / targetId / userId / username / realName
+ */
+function addLog(db, action, detail, extra = {}) {
+  if (!Array.isArray(db.logs)) db.logs = []
+  if (!db.seq.log) db.seq.log = 1
+  const me = currentUser()
+  const actorId = extra.userId !== undefined ? extra.userId : me ? me.userId : null
+  const u = actorId ? (db.users || []).find((x) => x.id === actorId) : null
+  db.logs.unshift({
+    id: db.seq.log++,
+    userId: actorId || null,
+    username: extra.username || (u ? u.username : null),
+    realName: extra.realName || (u ? u.realName : null),
+    action,
+    targetType: extra.targetType || '',
+    targetId: extra.targetId == null ? null : extra.targetId,
+    detail,
+    ip: '本机浏览器',
+    result: extra.result == null ? 1 : extra.result,
+    createdAt: nowText()
+  })
+  if (db.logs.length > LOG_LIMIT) db.logs.length = LOG_LIMIT
+}
+
+/* 日志详情统一写得像人话：对象（地址）方向·事由 ¥金额（日期） */
+function describeRecord(db, r) {
+  const name = contactName(db, r.contactId) || '未知对象'
+  const addr = contactAddress(db, r.contactId)
+  let text = addr ? `${name}（${addr}）` : name
+  if (r.direction) text += ' ' + r.direction
+  if (r.reason) text += '·' + r.reason
+  if (r.amount != null && r.amount !== '') text += ' ¥' + Number(r.amount)
+  else if (r.giftContent) text += ' ' + r.giftContent
+  if (r.recordDate) text += `（${r.recordDate}）`
+  return text
+}
+
+function roleText(role) {
+  if (role === 'admin') return '管理员'
+  if (role === 'viewer') return '只读'
+  return '录入'
+}
+
+function describeContact(c) {
+  if (!c) return '对象未知'
+  return c.address ? `${c.name}（${c.address}）` : c.name
+}
+
 const ok = (data) => ({ code: 200, message: 'success', data })
 const fail = (code, message) => ({ code, message, data: null })
 
@@ -515,8 +604,18 @@ function handle(config) {
   // 登录
   if (url === '/auth/login' && method === 'post') {
     const u = db.users.find((x) => x.username === body.username)
-    if (!u || u.password !== body.password) return fail(401, '账号或密码错误')
-    if (u.status === 0) return fail(403, '账号已停用，请联系管理员')
+    if (!u || u.password !== body.password) {
+      addLog(db, 'AUTH_LOGIN_FAIL', '登录失败：账号或密码错误', { result: 0, targetType: 'AUTH', username: body.username || '' })
+      saveDb(db)
+      return fail(401, '账号或密码错误')
+    }
+    if (u.status === 0) {
+      addLog(db, 'AUTH_LOGIN_FAIL', '登录失败：账号已停用', { result: 0, targetType: 'AUTH', userId: u.id, username: u.username })
+      saveDb(db)
+      return fail(403, '账号已停用，请联系管理员')
+    }
+    addLog(db, 'AUTH_LOGIN', '登录成功', { targetType: 'AUTH', targetId: u.id, userId: u.id, username: u.username })
+    saveDb(db)
     return ok({
       token: `demo-token-${u.id}`,
       userId: u.id,
@@ -539,6 +638,9 @@ function handle(config) {
   if (url === '/records' && method === 'post') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     if (!body.contactId) return fail(400, '请选择往来对象')
+    const target = db.contacts.find((c) => c.id === Number(body.contactId))
+    if (!target) return fail(400, '往来对象不存在')
+    if (target.status === 0) return fail(400, '该往来对象已停用，请换一个对象或先恢复启用')
     const id = db.seq.record++
     const row = {
       id,
@@ -553,6 +655,7 @@ function handle(config) {
       remark: body.remark || ''
     }
     db.records.unshift(row)
+    addLog(db, 'RECORD_CREATE', describeRecord(db, row), { targetType: 'RECORD', targetId: id })
     saveDb(db)
     return ok({
       ...row,
@@ -570,13 +673,16 @@ function handle(config) {
       amount: body.amount == null || body.amount === '' ? null : round2(body.amount),
       contactId: Number(body.contactId)
     }
+    addLog(db, 'RECORD_UPDATE', describeRecord(db, db.records[idx]), { targetType: 'RECORD', targetId: db.records[idx].id })
     saveDb(db)
     return ok(db.records[idx])
   }
   if (/^\/records\/\d+$/.test(url) && method === 'delete') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const id = Number(url.split('/')[2])
+    const gone = db.records.find((x) => x.id === id)
     db.records = db.records.filter((x) => x.id !== id)
+    addLog(db, 'RECORD_DELETE', gone ? describeRecord(db, gone) : `往来记录 #${id}`, { targetType: 'RECORD', targetId: id })
     saveDb(db)
     return ok(null)
   }
@@ -594,13 +700,17 @@ function handle(config) {
       r.giftContent,
       r.remark
     ])
+    addLog(db, 'RECORD_EXPORT', `导出往来记录 ${rows.length} 条`, { targetType: 'RECORD' })
+    saveDb(db)
     return { blob: buildXlsx(header, rows) }
   }
 
   // 往来对象
   if (url === '/contacts' && method === 'get') {
     const keyword = (params.keyword || '').trim()
+    const includeDisabled = String(params.includeDisabled || '') === 'true'
     const list = db.contacts
+      .filter((c) => includeDisabled || c.status !== 0)
       .filter(
         (c) => !keyword || c.name.includes(keyword) || String(c.address || '').includes(keyword)
       )
@@ -620,6 +730,7 @@ function handle(config) {
     const keyword = (params.keyword || '').trim()
     const limit = Math.min(Number(params.limit || 20), 50)
     const list = db.contacts
+      .filter((c) => c.status !== 0)
       .filter(
         (c) => !keyword || c.name.includes(keyword) || String(c.address || '').includes(keyword)
       )
@@ -629,7 +740,7 @@ function handle(config) {
     return ok(list)
   }
   if (url === '/contacts/all' && method === 'get') {
-    return ok(db.contacts.map((c) => ({ ...c })))
+    return ok(db.contacts.filter((c) => c.status !== 0).map((c) => ({ ...c })))
   }
   if (url === '/contacts' && method === 'post') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
@@ -639,9 +750,11 @@ function handle(config) {
       id: db.seq.contact++,
       name: checked.name,
       address: checked.address,
-      remark: body.remark || ''
+      remark: body.remark || '',
+      status: 1
     }
     db.contacts.push(row)
+    addLog(db, 'CONTACT_CREATE', describeContact(row), { targetType: 'CONTACT', targetId: row.id })
     saveDb(db)
     return ok(row)
   }
@@ -659,14 +772,22 @@ function handle(config) {
       remark: body.remark || ''
     }
     refreshContactName(db)
+    addLog(db, 'CONTACT_UPDATE', describeContact(db.contacts[idx]), { targetType: 'CONTACT', targetId: db.contacts[idx].id })
     saveDb(db)
     return ok({ ...db.contacts[idx], used })
   }
-  if (/^\/contacts\/\d+$/.test(url) && method === 'delete') {
+  // 对象不删除，只停用/启用
+  if (/^\/contacts\/\d+\/status$/.test(url) && method === 'put') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const id = Number(url.split('/')[2])
-    if (db.records.some((r) => Number(r.contactId) === id)) return fail(400, '该对象已有往来记录，不能删除')
-    db.contacts = db.contacts.filter((x) => x.id !== id)
+    const status = Number(params.status)
+    if (status !== 0 && status !== 1) return fail(400, '状态值不合法')
+    const c = db.contacts.find((x) => x.id === id)
+    if (!c) return fail(404, '对象不存在')
+    c.status = status
+    addLog(db, status === 0 ? 'CONTACT_DISABLE' : 'CONTACT_ENABLE',
+      `${status === 0 ? '停用对象：' : '启用对象：'}${describeContact(c)}`,
+      { targetType: 'CONTACT', targetId: c.id })
     saveDb(db)
     return ok(null)
   }
@@ -698,6 +819,7 @@ function handle(config) {
       status: 1
     }
     db.users.push(row)
+    addLog(db, 'USER_CREATE', `新增账号 ${row.username}（${row.realName || '-'}·${roleText(row.role)}）`, { targetType: 'USER', targetId: row.id })
     saveDb(db)
     return ok({ id: row.id, username: row.username, realName: row.realName, role: row.role, status: row.status })
   }
@@ -708,6 +830,8 @@ function handle(config) {
     if (body.realName != null) u.realName = body.realName
     if (body.role) u.role = body.role
     if (body.password) u.password = body.password
+    addLog(db, 'USER_UPDATE', `修改账号 ${u.username}（${u.realName || '-'}·${roleText(u.role)}）`, { targetType: 'USER', targetId: u.id })
+    saveDb(db)
     return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role })
   }
   // 自己改个人信息：姓名与头像，只影响自己
@@ -718,6 +842,8 @@ function handle(config) {
     if (!body.realName) return fail(400, '姓名不能为空')
     u.realName = String(body.realName).trim()
     u.avatar = body.avatar || null
+    const avatarLabel = !u.avatar ? '头像清空' : String(u.avatar).startsWith('data:image/') ? '头像换成本人照片' : `头像换成预置配色 ${u.avatar}`
+    addLog(db, 'PROFILE_UPDATE', `修改个人信息：${u.realName}，${avatarLabel}`, { targetType: 'USER', targetId: u.id })
     saveDb(db)
     // 演示模式下当前登录人就是自己，顺手把本地登录态也更新掉
     const cur = JSON.parse(localStorage.getItem('user') || '{}')
@@ -734,6 +860,7 @@ function handle(config) {
     if (!body.newPassword || body.newPassword.length < 6) return fail(400, '新密码至少 6 位')
     if (body.newPassword === body.oldPassword) return fail(400, '新密码不能和原密码一样')
     u.password = body.newPassword
+    addLog(db, 'PASSWORD_CHANGE', `修改本人密码：${u.username}`, { targetType: 'USER', targetId: u.id })
     saveDb(db)
     return ok(null)
   }
@@ -752,6 +879,7 @@ function handle(config) {
       if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) break
     }
     u.password = pwd
+    addLog(db, 'USER_RESET_PASSWORD', `重置账号密码：${u.username}（${u.realName || '-'}）`, { targetType: 'USER', targetId: u.id })
     saveDb(db)
     return ok(pwd)
   }
@@ -769,8 +897,30 @@ function handle(config) {
       return fail(400, '至少保留一个启用状态的管理员')
     }
     u.status = status
+    addLog(db, status === 0 ? 'USER_DISABLE' : 'USER_ENABLE',
+      `${status === 0 ? '停用账号：' : '启用账号：'}${u.username}（${u.realName || '-'}）`,
+      { targetType: 'USER', targetId: u.id })
     saveDb(db)
     return ok(null)
+  }
+
+  // 操作日志，只有管理员能看
+  if (url === '/logs' && method === 'get') {
+    if (!isAdmin) return fail(403, '无权查看操作日志')
+    let rows = Array.isArray(db.logs) ? db.logs.slice() : []
+    if (params.action) rows = rows.filter((r) => r.action === params.action)
+    if (params.keyword) {
+      const kw = String(params.keyword).trim().toLowerCase()
+      rows = rows.filter((r) =>
+        [r.realName, r.username, r.detail, r.ip].some((v) => String(v || '').toLowerCase().includes(kw))
+      )
+    }
+    if (params.startDate) rows = rows.filter((r) => String(r.createdAt).slice(0, 10) >= params.startDate)
+    if (params.endDate) rows = rows.filter((r) => String(r.createdAt).slice(0, 10) <= params.endDate)
+    const pageNum = Math.max(Number(params.pageNum || 1), 1)
+    const pageSize = Math.min(Math.max(Number(params.pageSize || 20), 1), 100)
+    const start = (pageNum - 1) * pageSize
+    return ok({ records: rows.slice(start, start + pageSize), total: rows.length, pageNum, pageSize })
   }
 
   // 备份下载
@@ -801,6 +951,8 @@ function handle(config) {
       '    location /api/ { proxy_pass http://backend:8080; }',
       '}'
     ].join('\n')
+    addLog(db, 'BACKUP_DOWNLOAD', '下载一键备份包（数据库 + 配置 + 证书）', { targetType: 'BACKUP' })
+    saveDb(db)
     const zip = buildZip([
       { name: 'db/gift_ledger.sql', data: buildBackupSql(db) },
       { name: 'config/nginx.conf', data: nginxConf },

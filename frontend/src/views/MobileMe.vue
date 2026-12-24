@@ -71,6 +71,14 @@
         </span>
         <span class="cell-extra arrow">›</span>
       </button>
+
+      <button type="button" class="cell" @click="router.push('/logs')">
+        <span class="cell-main">
+          <span class="cell-title">操作日志</span>
+          <span class="cell-desc">谁改了什么、谁登录过，都记在这里</span>
+        </span>
+        <span class="cell-extra arrow">›</span>
+      </button>
     </section>
 
     <section class="group">

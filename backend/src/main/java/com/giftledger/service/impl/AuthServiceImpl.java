@@ -10,6 +10,7 @@ import com.giftledger.security.CurrentUser;
 import com.giftledger.security.JwtUtil;
 import com.giftledger.security.UserContext;
 import com.giftledger.service.AuthService;
+import com.giftledger.service.OpLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class AuthServiceImpl implements AuthService {
     private final SysUserMapper sysUserMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final OpLogService opLogService;
 
     @Override
     public LoginResponse login(LoginRequest request) {
@@ -29,11 +31,15 @@ public class AuthServiceImpl implements AuthService {
 
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             // 不区分账号不存在还是密码错误，避免枚举账号
+            opLogService.recordAnonymous(request.getUsername() == null ? null : request.getUsername().trim(),
+                    OpLogService.AUTH_LOGIN_FAIL, "登录失败：账号或密码错误", OpLogService.FAIL);
             throw new BizException(401, "账号或密码错误");
         }
 
         if (user.getStatus() != null && user.getStatus() == 0) {
             // 账号停用后不再签发 token，旧 token 由鉴权拦截器拦下
+            opLogService.recordAnonymous(user.getUsername(), OpLogService.AUTH_LOGIN_FAIL,
+                    "登录失败：账号已停用", OpLogService.FAIL);
             throw new BizException(403, "账号已停用，请联系管理员");
         }
 
@@ -46,6 +52,8 @@ public class AuthServiceImpl implements AuthService {
         resp.setRealName(user.getRealName());
         resp.setRole(user.getRole());
         resp.setAvatar(user.getAvatar());
+        opLogService.recordAs(user.getId(), user.getUsername(), OpLogService.AUTH_LOGIN, "AUTH",
+                user.getId(), "登录成功", OpLogService.OK);
         return resp;
     }
 

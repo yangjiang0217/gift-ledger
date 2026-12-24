@@ -21,9 +21,10 @@ public class ContactController {
     public Result<Page<Contact>> page(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "20") int pageSize,
-            @RequestParam(required = false) String keyword) {
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "false") boolean includeDisabled) {
         int size = Math.max(1, Math.min(pageSize, 100));
-        return Result.ok(contactService.page(Math.max(1, pageNum), size, keyword));
+        return Result.ok(contactService.page(Math.max(1, pageNum), size, keyword, includeDisabled));
     }
 
     /** 下拉远程检索：只回前若干条，供记录页选择往来对象 */
@@ -51,9 +52,10 @@ public class ContactController {
         return Result.ok();
     }
 
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        contactService.delete(id);
+    /** 对象不删除，只停用/启用：DELETE 接口已下线，停用后历史记录照常显示 */
+    @PutMapping("/{id}/status")
+    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
+        contactService.changeStatus(id, status);
         return Result.ok();
     }
 }

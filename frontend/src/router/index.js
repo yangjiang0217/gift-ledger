@@ -11,6 +11,7 @@ const routes = [
       { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue') },
       { path: 'stats', name: 'Stats', component: () => import('../views/Stats.vue') },
       { path: 'users', name: 'Users', component: () => import('../views/Users.vue') },
+      { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue') },
       { path: 'me', name: 'Me', component: () => import('../views/MobileMe.vue') }
     ]
   }
@@ -30,6 +31,11 @@ router.beforeEach((to) => {
   const token = localStorage.getItem('token')
   if (to.path !== '/login' && !token) return '/login'
   if (to.path === '/login' && token) return '/'
+  // 操作日志只有管理员能看，非管理员直接访问地址栏也回主页
+  if (to.path === '/logs') {
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    if (user.role !== 'admin') return '/stats'
+  }
   return true
 })
 

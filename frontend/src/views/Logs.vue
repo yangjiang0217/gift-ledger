@@ -1,0 +1,426 @@
+<template>
+  <div class="page page-fill">
+    <div class="app-sticky">
+      <div class="page-head">
+      <div>
+        <h2 class="page-title">操作日志</h2>
+        <p class="page-sub">谁在什么时候做了什么、成没成功，都留在这里，只有管理员能看</p>
+      </div>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+      </div>
+
+      <div class="panel filters">
+      <el-select v-model="query.action" placeholder="全部操作" clearable class="f-action" @change="reload">
+        <el-option v-for="a in actionOptions" :key="a.value" :label="a.label" :value="a.value" />
+      </el-select>
+      <el-input
+        v-model="query.keyword"
+        placeholder="搜姓名、账号、详情或 IP"
+        clearable
+        class="f-key"
+        @keyup.enter="reload"
+        @clear="reload"
+      />
+      <span class="f-date">
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          unlink-panels
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          value-format="YYYY-MM-DD"
+          style="width: 100%"
+          @change="reload"
+        />
+      </span>
+        <el-button type="primary" @click="reload">查询</el-button>
+      </div>
+    </div>
+
+    <div v-loading="loading" class="panel log-panel">
+      <div v-if="!list.length && !loading" class="empty">还没有操作记录</div>
+
+      <div v-for="row in list" :key="row.id" class="log-row" :class="{ failed: row.result === 0 }">
+        <div class="log-time">
+          <span class="t">{{ timeText(row.createdAt) }}</span>
+          <span class="d">{{ dateText(row.createdAt) }}</span>
+        </div>
+        <div class="log-body">
+          <div class="log-top">
+            <span class="act" :class="actionTone(row.action)">{{ actionText(row.action) }}</span>
+            <span class="who">{{ row.realName || row.username || '系统' }}</span>
+            <span v-if="row.username && row.realName" class="acc num">{{ row.username }}</span>
+            <span v-if="row.result === 0" class="fail-tag">失败</span>
+          </div>
+          <p class="detail">{{ row.detail || '—' }}</p>
+        </div>
+        <span v-if="row.ip" class="log-ip num">{{ row.ip }}</span>
+      </div>
+    </div>
+
+    <div v-if="list.length" class="pager-row">
+      <el-pagination
+        v-model:current-page="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :page-sizes="[20, 50, 100]"
+        :total="total"
+        layout="sizes, prev, pager, next"
+        background
+        @current-change="load"
+        @size-change="reload"
+      />
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { listLogs } from '../api/log'
+
+const loading = ref(false)
+const list = ref([])
+const total = ref(0)
+const dateRange = ref([])
+
+const query = reactive({
+  pageNum: 1,
+  pageSize: 20,
+  keyword: '',
+  action: ''
+})
+
+const actionOptions = [
+  { value: 'AUTH_LOGIN', label: '登录成功' },
+  { value: 'AUTH_LOGIN_FAIL', label: '登录失败' },
+  { value: 'RECORD_CREATE', label: '新增往来' },
+  { value: 'RECORD_UPDATE', label: '修改往来' },
+  { value: 'RECORD_DELETE', label: '删除往来' },
+  { value: 'RECORD_EXPORT', label: '导出往来' },
+  { value: 'CONTACT_CREATE', label: '新增对象' },
+  { value: 'CONTACT_UPDATE', label: '修改对象' },
+  { value: 'CONTACT_DISABLE', label: '停用对象' },
+  { value: 'CONTACT_ENABLE', label: '启用对象' },
+  { value: 'USER_CREATE', label: '新增账号' },
+  { value: 'USER_UPDATE', label: '修改账号' },
+  { value: 'USER_DISABLE', label: '停用账号' },
+  { value: 'USER_ENABLE', label: '启用账号' },
+  { value: 'USER_RESET_PASSWORD', label: '重置密码' },
+  { value: 'PROFILE_UPDATE', label: '改个人信息' },
+  { value: 'PASSWORD_CHANGE', label: '改本人密码' },
+  { value: 'BACKUP_DOWNLOAD', label: '下载备份' }
+]
+
+const actionText = (code) => actionOptions.find((a) => a.value === code)?.label || code || '操作'
+
+/* 动作用颜色分组，扫一眼就知道是哪一类 */
+function actionTone(code) {
+  if (!code) return 'tone-other'
+  if (code === 'AUTH_LOGIN_FAIL') return 'tone-bad'
+  if (code === 'AUTH_LOGIN') return 'tone-ok'
+  if (code.startsWith('RECORD')) return 'tone-record'
+  if (code.startsWith('CONTACT')) return 'tone-contact'
+  if (code.startsWith('USER')) return 'tone-user'
+  if (code === 'BACKUP_DOWNLOAD') return 'tone-backup'
+  return 'tone-other'
+}
+
+function pad(n) {
+  return String(n).padStart(2, '0')
+}
+
+function parseTime(text) {
+  if (!text) return null
+  // 后端返回 ISO 风格字符串，兼容 "2026-12-25T09:30:00" 与 "2026-12-25 09:30:00"
+  const d = new Date(String(text).replace(' ', 'T'))
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+function dateText(text) {
+  const d = parseTime(text)
+  if (!d) return text || ''
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function timeText(text) {
+  const d = parseTime(text)
+  if (!d) return ''
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const params = { ...query }
+    if (dateRange.value && dateRange.value.length === 2) {
+      params.startDate = dateRange.value[0]
+      params.endDate = dateRange.value[1]
+    }
+    const data = await listLogs(params)
+    list.value = data.records || []
+    total.value = data.total || 0
+  } catch (e) {
+    ElMessage.error(e.message || '日志读取失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function reload() {
+  query.pageNum = 1
+  load()
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.f-action {
+  width: 150px;
+}
+
+.f-key {
+  flex: 1;
+  min-width: 200px;
+}
+
+.f-date {
+  flex: none;
+  width: 260px;
+  display: block;
+}
+
+.log-panel {
+  padding: 6px 16px 12px;
+}
+
+.empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 2px;
+  border-bottom: 1px solid rgba(120, 110, 190, 0.08);
+}
+
+.log-row:last-of-type {
+  border-bottom: none;
+}
+
+.log-row.failed .detail {
+  color: #d5544b;
+}
+
+.log-time {
+  flex: none;
+  width: 74px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.log-time .t {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-time .d {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.log-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.act {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 7px;
+}
+
+.tone-ok {
+  color: #0f9d7a;
+  background: rgba(46, 230, 200, 0.16);
+}
+
+.tone-bad {
+  color: #d5544b;
+  background: rgba(255, 122, 89, 0.16);
+}
+
+.tone-record {
+  color: #5b4bd6;
+  background: rgba(108, 92, 231, 0.14);
+}
+
+.tone-contact {
+  color: #0b7f8c;
+  background: rgba(46, 214, 230, 0.16);
+}
+
+.tone-user {
+  color: #a8620d;
+  background: rgba(255, 176, 74, 0.18);
+}
+
+.tone-backup {
+  color: #8a3fb0;
+  background: rgba(178, 108, 255, 0.16);
+}
+
+.tone-other {
+  color: #6b658f;
+  background: rgba(155, 150, 184, 0.16);
+}
+
+.who {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+
+.acc {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.fail-tag {
+  font-size: 11.5px;
+  color: #d5544b;
+  border: 1px solid rgba(213, 84, 75, 0.4);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+
+.detail {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.log-ip {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  padding-top: 2px;
+}
+
+.pager-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 0 2px;
+}
+
+@media (max-width: 768px) {
+  /* 手机不整页滚：标题与筛选固定，只有日志列表滚动 */
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .app-sticky {
+    flex: none;
+    margin: 0 0 10px;
+  }
+
+  .log-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .log-panel::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .filters {
+    gap: 8px;
+  }
+
+  .f-action,
+  .f-date {
+    width: 100%;
+  }
+
+  .f-key {
+    width: 100%;
+  }
+
+  .log-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* 时间和日期并成一行横排，窄屏也不会被挤成竖条 */
+  .log-time {
+    width: auto;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .log-time .t {
+    order: 2;
+    font-size: 12.5px;
+  }
+
+  .log-time .d {
+    order: 1;
+    font-size: 12px;
+  }
+
+  .log-ip {
+    display: none;
+  }
+
+  .pager-row {
+    flex: none;
+    justify-content: center;
+    padding: 8px 0 2px;
+  }
+
+  .pager-row :deep(.el-pagination) {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+}
+</style>

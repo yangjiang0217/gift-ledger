@@ -25,6 +25,7 @@ public class SysUserService {
 
     private final SysUserMapper sysUserMapper;
     private final PasswordEncoder passwordEncoder;
+    private final OpLogService opLogService;
 
     /** 随机密码用的字符集：去掉 0O1lI 这类容易看错的 */
     private static final String PWD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -55,6 +56,8 @@ public class SysUserService {
         user.setRealName(req.getRealName());
         user.setRole(req.getRole());
         sysUserMapper.insert(user);
+        opLogService.record(OpLogService.USER_CREATE, "USER", user.getId(),
+                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "）");
     }
 
     public void update(UserSaveRequest req) {
@@ -75,6 +78,9 @@ public class SysUserService {
             exist.setPasswordHash(passwordEncoder.encode(req.getPassword()));
         }
         sysUserMapper.updateById(exist);
+        opLogService.record(OpLogService.USER_UPDATE, "USER", exist.getId(),
+                "修改账号 " + exist.getUsername() + "（" + safe(exist.getRealName()) + "·" + roleLabel(exist.getRole()) + "）"
+                        + (StringUtils.hasText(req.getPassword()) ? "，同时改了密码" : ""));
     }
 
     /**
@@ -98,6 +104,8 @@ public class SysUserService {
         user.setRealName(req.getRealName().trim());
         user.setAvatar(StringUtils.hasText(avatar) ? avatar : null);
         sysUserMapper.updateById(user);
+        opLogService.record(OpLogService.PROFILE_UPDATE, "USER", user.getId(),
+                "修改个人信息：" + safe(user.getRealName()) + "，" + avatarLabel(user.getAvatar()));
         user.setPasswordHash(null);
         return user;
     }
@@ -119,6 +127,9 @@ public class SysUserService {
         }
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
         sysUserMapper.updateById(user);
+        // 只记“改过密码”，绝不留明文
+        opLogService.record(OpLogService.PASSWORD_CHANGE, "USER", user.getId(),
+                "修改本人密码：" + safe(user.getUsername()));
     }
 
     /**
@@ -137,6 +148,9 @@ public class SysUserService {
         String plain = randomPassword();
         exist.setPasswordHash(passwordEncoder.encode(plain));
         sysUserMapper.updateById(exist);
+        // 随机密码本身不进日志，只记给谁重置过
+        opLogService.record(OpLogService.USER_RESET_PASSWORD, "USER", exist.getId(),
+                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
         return plain;
     }
 
@@ -182,5 +196,29 @@ public class SysUserService {
         }
         exist.setStatus(status);
         sysUserMapper.updateById(exist);
+        opLogService.record(status == 0 ? OpLogService.USER_DISABLE : OpLogService.USER_ENABLE, "USER", exist.getId(),
+                (status == 0 ? "停用账号：" : "启用账号：") + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
+    }
+
+    private String safe(String text) {
+        return StringUtils.hasText(text) ? text : "-";
+    }
+
+    private String roleLabel(String role) {
+        if ("admin".equals(role)) {
+            return "管理员";
+        }
+        if ("viewer".equals(role)) {
+            return "只读";
+        }
+        return "录入";
+    }
+
+    /** 头像只记类型，dataURL 太长不能进日志 */
+    private String avatarLabel(String avatar) {
+        if (!StringUtils.hasText(avatar)) {
+            return "头像清空";
+        }
+        return avatar.startsWith("data:image/") ? "头像换成本人照片" : "头像换成预置配色 " + avatar;
     }
 }

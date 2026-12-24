@@ -11,7 +11,7 @@
     <div class="panel roles">
       <div class="role-item">
         <span class="badge admin">管理员</span>
-        <span class="desc">全部权限：录入、删除、用户管理、一键备份下载</span>
+        <span class="desc">全部权限：录入与删改往来、用户管理、一键备份下载</span>
       </div>
       <div class="role-item">
         <span class="badge normal">录入</span>
