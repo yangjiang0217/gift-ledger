@@ -15,12 +15,29 @@
 
     <div class="picker">
       <span class="tag">第</span>
-      <el-input-number v-model="startNo" :min="1" :max="99999" :controls="false" class="no" />
+      <el-input-number
+        v-model="startNo"
+        :min="1"
+        :max="99999"
+        :controls="false"
+        class="no"
+        @change="onNoChange"
+      />
       <span class="tag">条 到 第</span>
-      <el-input-number v-model="endNo" :min="1" :max="99999" :controls="false" class="no" />
+      <el-input-number
+        v-model="endNo"
+        :min="1"
+        :max="99999"
+        :controls="false"
+        class="no"
+        @change="onNoChange"
+      />
       <span class="tag">条</span>
       <span class="total-hint">当前筛选下共 <b class="num">{{ data.totalNo }}</b> 条</span>
       <div class="quick">
+        <el-button size="small" text :disabled="startNo <= 1" @click="prevPage">上一页</el-button>
+        <el-button size="small" text :disabled="endNo >= data.totalNo" @click="nextPage">下一页</el-button>
+        <span class="divider"></span>
         <el-button size="small" text @click="setRange(1, 20)">头 20 条</el-button>
         <el-button size="small" text @click="setRange(Math.max(1, data.totalNo - 19), data.totalNo)">尾 20 条</el-button>
         <el-button size="small" text @click="setRange(1, data.totalNo)">全部</el-button>
@@ -133,9 +150,46 @@ function money(v) {
   return Number(v || 0).toFixed(2)
 }
 
+/* 段长单独存：翻到最后一段被裁短了（如 7–8），回退时仍按原段长走，不会越退越短 */
+const pageSpan = ref(20)
+let paging = false
+
+/* 用户手改序号时以新区间长度为段长；翻页与接口回填不算 */
+function onNoChange() {
+  if (paging) return
+  pageSpan.value = Math.max(1, (Number(endNo.value) || 1) - (Number(startNo.value) || 1) + 1)
+}
+
+function applyRange(from, to) {
+  startNo.value = from
+  endNo.value = to
+}
+
+function nextPage() {
+  if (endNo.value >= data.totalNo) return
+  paging = true
+  const from = endNo.value + 1
+  applyRange(from, from + pageSpan.value - 1)
+  setTimeout(() => {
+    paging = false
+  }, 900)
+}
+
+function prevPage() {
+  if (startNo.value <= 1) return
+  paging = true
+  const from = Math.max(1, startNo.value - pageSpan.value)
+  applyRange(from, from + pageSpan.value - 1)
+  setTimeout(() => {
+    paging = false
+  }, 900)
+}
+
 function setRange(from, to) {
-  startNo.value = Math.max(1, from || 1)
-  endNo.value = Math.max(startNo.value, to || startNo.value)
+  const f = Math.max(1, from || 1)
+  const t = Math.max(f, to || f)
+  pageSpan.value = Math.max(1, t - f + 1)
+  applyRange(f, t)
   load()
 }
 
@@ -245,7 +299,16 @@ async function copyText() {
 .picker .quick {
   margin-left: auto;
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
+}
+
+.picker .quick .divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: rgba(108, 92, 231, 0.25);
 }
 
 .body {
