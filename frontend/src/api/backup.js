@@ -14,8 +14,10 @@ export function saveBlob(blob, filename) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  a.rel = 'noopener'
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  // 立刻 revoke 会让部分浏览器（尤其手机端）拿到空文件或被截断，等下载真正开始再释放
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
 }

@@ -204,7 +204,10 @@ function toBytes(data) {
 }
 
 /** 以 store（不压缩）方式打包为 zip Blob，Windows 资源管理器与常见解压工具均可打开 */
-function buildZip(files) {
+/* xlsx 本身就是 zip 容器：MIME 必须写 Excel 的，否则浏览器会按“压缩包”存盘/显示 */
+const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+function buildZip(files, mime = 'application/zip') {
   const parts = []
   const central = []
   let offset = 0
@@ -249,7 +252,7 @@ function buildZip(files) {
   end.setUint16(10, files.length, true)
   end.setUint32(12, centralSize, true)
   end.setUint32(16, offset, true)
-  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' })
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: mime })
 }
 
 function xmlEscape(v) {
@@ -286,9 +289,22 @@ function buildXlsx(header, rows) {
       return `<row r="${n}">${r.map((v, ci) => cell(`${colName(ci)}${n}`, v)).join('')}</row>`
     })
     .join('')
+  // 列宽先给好，别让人一打开就是一堆挤在一起的窄列
+  const cols =
+    '<cols>' +
+    '<col min="1" max="1" width="12" customWidth="1"/>' +
+    '<col min="2" max="2" width="12" customWidth="1"/>' +
+    '<col min="3" max="3" width="24" customWidth="1"/>' +
+    '<col min="4" max="6" width="10" customWidth="1"/>' +
+    '<col min="7" max="7" width="12" customWidth="1"/>' +
+    '<col min="8" max="8" width="20" customWidth="1"/>' +
+    '<col min="9" max="9" width="24" customWidth="1"/>' +
+    '</cols>'
   const sheet =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    cols +
+    '<sheetData>' +
     headRow +
     bodyRows +
     '</sheetData></worksheet>'
@@ -329,7 +345,7 @@ function buildXlsx(header, rows) {
     },
     { name: 'xl/worksheets/sheet1.xml', data: sheet }
   ]
-  return buildZip(files)
+  return buildZip(files, MIME_XLSX)
 }
 
 function sqlEscape(v) {
