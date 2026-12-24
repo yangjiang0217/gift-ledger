@@ -545,10 +545,25 @@ function onLogout() {
   padding: 5px;
   border-radius: 26px;
   background: rgba(255, 255, 255, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  /* 边界不再是一圈硬边：先用递减的白圈化开，再叠一层品牌色柔光 */
+  border: 1px solid rgba(255, 255, 255, 0.45);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 18px 40px -18px rgba(30, 22, 80, 0.42);
+    0 0 0 3px rgba(255, 255, 255, 0.3),
+    0 0 0 9px rgba(255, 255, 255, 0.1),
+    0 18px 42px -16px rgba(30, 22, 80, 0.34);
+}
+
+/* 栏体外面一圈会呼吸的淡紫光晕，把底栏和页面背景接起来 */
+.tabbar::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  z-index: -1;
+  border-radius: 42px;
+  background: radial-gradient(closest-side, rgba(123, 92, 255, 0.16), rgba(123, 92, 255, 0.05) 62%, rgba(123, 92, 255, 0) 100%);
+  filter: blur(12px);
+  pointer-events: none;
 }
 
 .tab {
@@ -634,7 +649,10 @@ function onLogout() {
   height: 72px;
   border-radius: 21px;
   background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 3px rgba(255, 255, 255, 0.34),
+    0 0 8px 2px rgba(255, 255, 255, 0.26);
   transform: translateX(-50%);
   pointer-events: none;
 }
