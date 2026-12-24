@@ -8,12 +8,12 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v1'
+const DB_KEY = 'gift_ledger_demo_db_v2'
 
 const DEMO_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', realName: '管理员', role: 'admin' },
-  { id: 2, username: 'luru', password: 'luru123456', realName: '录入员小李', role: 'normal' },
-  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '只读小王', role: 'viewer' }
+  { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin' },
+  { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal' },
+  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer' }
 ]
 
 function seedDb() {

@@ -1,26 +1,63 @@
 <template>
-  <div class="login-wrap">
-    <el-card class="login-card">
-      <h2 class="title">人情账本</h2>
-      <el-form :model="form" @submit.prevent>
-        <el-form-item>
-          <el-input v-model="form.username" placeholder="账号" size="large" />
-        </el-form-item>
-        <el-form-item>
-          <el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            placeholder="密码"
-            size="large"
-            @keyup.enter="onLogin"
-          />
-        </el-form-item>
-        <el-button type="primary" size="large" :loading="loading" class="login-btn" @click="onLogin">
-          登录
-        </el-button>
-      </el-form>
-    </el-card>
+  <div class="login-page">
+    <section class="brand">
+      <div class="brand-inner">
+        <div class="brand-mark">
+          <span class="dot a"></span>
+          <span class="dot b"></span>
+        </div>
+        <h1>人情账本</h1>
+        <p class="tagline">家里的人情往来，一笔一笔记清楚。谁家办过事、随了多少、该还多少，随时能翻。</p>
+        <ul class="points">
+          <li>往来记录按对象、按月自动汇总</li>
+          <li>只读账号可分享给家里长辈查看</li>
+          <li>管理员可一键导出备份</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="form-side">
+      <div class="form-card">
+        <h2>登录</h2>
+        <p class="sub">使用家庭账号进入账本</p>
+
+        <el-form :model="form" @submit.prevent>
+          <el-form-item label="账号" label-position="top">
+            <el-input v-model="form.username" placeholder="请输入账号" size="large" autocomplete="username" />
+          </el-form-item>
+          <el-form-item label="密码" label-position="top">
+            <el-input
+              v-model="form.password"
+              type="password"
+              show-password
+              placeholder="请输入密码"
+              size="large"
+              autocomplete="current-password"
+              @keyup.enter="onLogin"
+            />
+          </el-form-item>
+          <el-button type="primary" size="large" :loading="loading" class="login-btn" @click="onLogin">
+            登录
+          </el-button>
+        </el-form>
+
+        <div v-if="isDemo" class="demo-box">
+          <div class="demo-title">演示账号（点一行填入）</div>
+          <button
+            v-for="a in demoAccounts"
+            :key="a.username"
+            type="button"
+            class="demo-row"
+            @click="fill(a)"
+          >
+            <span class="who">{{ a.label }}<em>{{ a.username }}</em></span>
+            <span class="role">{{ a.role }}</span>
+            <span class="pwd">{{ a.password }}</span>
+          </button>
+          <div class="demo-note">演示数据保存在本机浏览器，清空浏览器数据即恢复初始示例。</div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -29,10 +66,23 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login } from '../api/auth'
+import { DEMO_MODE } from '../mock/demoAdapter'
 
 const router = useRouter()
 const form = reactive({ username: '', password: '' })
 const loading = ref(false)
+const isDemo = DEMO_MODE
+
+const demoAccounts = [
+  { username: 'admin', password: 'admin123', label: '爸爸', role: '管理员' },
+  { username: 'luru', password: 'luru123456', label: '妈妈', role: '录入' },
+  { username: 'zhidu', password: 'zhidu123456', label: '小姨', role: '只读' }
+]
+
+function fill(account) {
+  form.username = account.username
+  form.password = account.password
+}
 
 async function onLogin() {
   if (!form.username || !form.password) {
@@ -54,21 +104,224 @@ async function onLogin() {
 </script>
 
 <style scoped>
-.login-wrap {
-  height: 100vh;
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  background: var(--bg);
+}
+
+/* 左侧品牌区 */
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 56px 64px;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 480px at 12% 18%, #e9f3ef 0%, rgba(233, 243, 239, 0) 62%),
+    radial-gradient(700px 420px at 88% 82%, #fbeee5 0%, rgba(251, 238, 229, 0) 60%),
+    #f2efe8;
+}
+
+.brand::after {
+  content: '';
+  position: absolute;
+  inset: auto -150px -150px auto;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  border: 1px solid rgba(216, 207, 192, 0.45);
+}
+
+.brand-inner {
+  position: relative;
+  max-width: 460px;
+}
+
+.brand-mark {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+
+.dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.dot.a {
+  background: var(--brand);
+}
+
+.dot.b {
+  background: var(--accent);
+}
+
+.brand h1 {
+  margin: 0 0 14px;
+  font-size: 38px;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  font-weight: 700;
+}
+
+.tagline {
+  margin: 0 0 26px;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink-2);
+}
+
+.points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.points li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+  opacity: 0.55;
+}
+
+/* 右侧表单 */
+.form-side {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
+  padding: 40px 24px;
 }
-.login-card {
-  width: 360px;
+
+.form-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-2);
+  padding: 32px 28px;
 }
-.title {
-  text-align: center;
-  margin: 0 0 24px;
+
+.form-card h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
 }
+
+.form-card .sub {
+  margin: 6px 0 22px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
 .login-btn {
   width: 100%;
+  margin-top: 4px;
+  height: 44px;
+  font-size: 15px;
+}
+
+/* 演示账号 */
+.demo-box {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.demo-title {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-bottom: 8px;
+}
+
+.demo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fbfaf7;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.demo-row:hover {
+  border-color: #cddcd6;
+  background: var(--brand-soft);
+}
+
+.demo-row .who {
+  font-weight: 600;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.demo-row .who em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.demo-row .role {
+  font-size: 12px;
+  color: var(--brand);
+}
+
+.demo-row .pwd {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.demo-note {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+/* 窄屏：只保留表单 */
+@media (max-width: 900px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+  .brand {
+    display: none;
+  }
+  .form-side {
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .form-card {
+    max-width: 420px;
+    box-shadow: var(--shadow-1);
+  }
 }
 </style>
