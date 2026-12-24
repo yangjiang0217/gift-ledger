@@ -225,27 +225,31 @@
           <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
         </el-form-item>
         <el-form-item label="往来对象">
-          <el-select
-            v-model="form.contactId"
-            placeholder="搜姓名或地址，攒得再多也找得到"
-            style="width: 100%"
-            filterable
-            remote
-            :remote-method="searchContacts"
-            :loading="contactLoading"
-          >
-            <el-option
-              v-for="c in contacts"
-              :key="c.id"
-              :label="contactLabel(c)"
-              :value="c.id"
-            />
-            <template #empty>
-              <div class="sel-empty">
-                没找到？先去「往来对象」里新增一位
-              </div>
-            </template>
-          </el-select>
+          <div class="pick-row">
+            <el-select
+              v-model="form.contactId"
+              class="pick-sel"
+              placeholder="搜姓名或地址，攒得再多也找得到"
+              filterable
+              remote
+              :remote-method="searchContacts"
+              :loading="contactLoading"
+            >
+              <el-option
+                v-for="c in contacts"
+                :key="c.id"
+                :label="contactLabel(c)"
+                :value="c.id"
+              />
+              <template #empty>
+                <div class="sel-empty">没找到就直接新建，不用离开这一笔</div>
+              </template>
+            </el-select>
+            <el-button class="pick-new" @click="openQuickContact">＋ 新建</el-button>
+          </div>
+          <div v-if="!contacts.length && !contactLoading" class="form-tip">
+            对象可能还没建档，点右侧「新建」把姓名地址补上即可
+          </div>
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="form.remark" type="textarea" :rows="2" />
@@ -254,6 +258,32 @@
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 记账当口就能补建档：对象常常是第一次往来 -->
+    <el-dialog
+      v-model="newContactVisible"
+      title="新建往来对象"
+      width="400px"
+      append-to-body
+      class="quick-contact"
+    >
+      <el-form :model="newContact" label-width="60px">
+        <el-form-item label="姓名">
+          <el-input v-model="newContact.name" placeholder="如：张三" />
+        </el-form-item>
+        <el-form-item label="地址">
+          <el-input v-model="newContact.address" placeholder="如：幸福小区 3-2-501" />
+          <div class="form-tip">重名时必填，用来区分是哪一位</div>
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="newContact.remark" placeholder="选填，如：大舅" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="newContactVisible = false">取消</el-button>
+        <el-button type="primary" :loading="newContactSaving" @click="onSaveQuickContact">保存并选中</el-button>
       </template>
     </el-dialog>
 
@@ -271,7 +301,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, createRecord, updateRecord, deleteRecord } from '../api/record'
-import { contactOptions } from '../api/contact'
+import { contactOptions, createContact } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 
 const route = useRoute()
@@ -309,10 +339,12 @@ const filterHint = computed(() => {
 })
 
 const contactLoading = ref(false)
+const contactKeyword = ref('')
 let contactTimer = null
 
 /* 对象上千个时不能一次拉全量，输入关键字（姓名或地址）再远程检索 */
 async function searchContacts(kw) {
+  contactKeyword.value = kw || ''
   if (contactTimer) clearTimeout(contactTimer)
   contactLoading.value = true
   contactTimer = setTimeout(async () => {
@@ -324,6 +356,39 @@ async function searchContacts(kw) {
       contactLoading.value = false
     }
   }, 220)
+}
+
+/* 记账时遇到新对象：就在这一笔里建档，姓名默认取刚才搜的词 */
+const newContactVisible = ref(false)
+const newContactSaving = ref(false)
+const newContact = reactive({ name: '', address: '', remark: '' })
+
+function openQuickContact() {
+  Object.assign(newContact, { name: contactKeyword.value || '', address: '', remark: '' })
+  newContactVisible.value = true
+}
+
+async function onSaveQuickContact() {
+  if (!newContact.name || !newContact.name.trim()) {
+    ElMessage.warning('请先填姓名')
+    return
+  }
+  newContactSaving.value = true
+  try {
+    const created = await createContact({
+      name: newContact.name.trim(),
+      address: newContact.address || '',
+      remark: newContact.remark || ''
+    })
+    contacts.value = [created, ...contacts.value.filter((c) => c.id !== created.id)]
+    form.contactId = created.id
+    newContactVisible.value = false
+    ElMessage.success(`已建档并选中「${created.name}」`)
+  } catch (e) {
+    // 同名未填地址、同名同地址等冲突由后端返回原因，拦截器已提示
+  } finally {
+    newContactSaving.value = false
+  }
 }
 
 async function load() {
@@ -684,6 +749,34 @@ onMounted(() => {
   border-color: var(--brand);
   background: var(--brand-soft);
   color: var(--brand);
+}
+
+.pick-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.pick-sel {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-new {
+  flex: none;
+}
+
+@media (max-width: 768px) {
+  /* 手机上把新建并排放会把下拉挤窄，改成下拉满宽、按钮整行更好点 */
+  .pick-row {
+    flex-wrap: wrap;
+  }
+  .pick-sel {
+    flex: 1 1 100%;
+  }
+  .pick-new {
+    flex: 1 1 100%;
+  }
 }
 
 .sel-empty {
