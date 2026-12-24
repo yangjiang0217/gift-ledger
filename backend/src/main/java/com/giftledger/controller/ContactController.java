@@ -1,5 +1,6 @@
 package com.giftledger.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.giftledger.common.Result;
 import com.giftledger.entity.Contact;
 import com.giftledger.service.ContactService;
@@ -15,8 +16,27 @@ public class ContactController {
 
     private final ContactService contactService;
 
+    /** 对象列表：分页返回，keyword 同时匹配姓名与地址 */
     @GetMapping
-    public Result<List<Contact>> list(@RequestParam(required = false) String keyword) {
+    public Result<Page<Contact>> page(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String keyword) {
+        int size = Math.max(1, Math.min(pageSize, 100));
+        return Result.ok(contactService.page(Math.max(1, pageNum), size, keyword));
+    }
+
+    /** 下拉远程检索：只回前若干条，供记录页选择往来对象 */
+    @GetMapping("/options")
+    public Result<List<Contact>> options(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "20") int limit) {
+        return Result.ok(contactService.options(keyword, limit));
+    }
+
+    /** 兼容旧调用：仍返回全部对象，仅用于导出等小数据场景 */
+    @GetMapping("/all")
+    public Result<List<Contact>> all(@RequestParam(required = false) String keyword) {
         return Result.ok(contactService.list(keyword));
     }
 

@@ -8,7 +8,7 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v2'
+const DB_KEY = 'gift_ledger_demo_db_v3'
 
 const DEMO_USERS = [
   { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin' },
@@ -18,20 +18,23 @@ const DEMO_USERS = [
 
 function seedDb() {
   return {
+    // 姓名会重名，用地址区分：这里刻意放了两个「张三」
     contacts: [
-      { id: 1, name: '张三', phone: '13800001111', address: '', remark: '' },
-      { id: 2, name: '李四', phone: '13900002222', address: '', remark: '' },
-      { id: 3, name: '王五', phone: '13700003333', address: '', remark: '' },
-      { id: 4, name: '赵六', phone: '13600004444', address: '', remark: '' }
+      { id: 1, name: '张三', address: '幸福小区 3-2-501', remark: '大舅' },
+      { id: 2, name: '李四', address: '光明路 12 号 2 单元', remark: '老同事' },
+      { id: 3, name: '王五', address: '金山花园 9-1-302', remark: '邻居' },
+      { id: 4, name: '张三', address: '南湖新村 6-3-101', remark: '表哥，与上面同名' },
+      { id: 5, name: '赵六', address: '城西公寓 A 座 1801', remark: '' }
     ],
     records: [
-      { id: 5, contactId: 1, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '' },
-      { id: 4, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '' },
-      { id: 3, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '' },
-      { id: 2, contactId: 2, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '李四家孩子满月' },
-      { id: 1, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '张三结婚' }
+      { id: 8, contactId: 2, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '' },
+      { id: 7, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '南湖新村那位张三' },
+      { id: 6, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '' },
+      { id: 5, contactId: 5, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '赵六家孩子满月' },
+      { id: 4, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '幸福小区那位张三' },
+      { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '' }
     ],
-    seq: { contact: 5, record: 6, user: 4 }
+    seq: { contact: 6, record: 9, user: 4 }
   }
 }
 
@@ -64,15 +67,45 @@ function currentUser() {
   return null
 }
 
+function contactOf(db, id) {
+  return db.contacts.find((x) => x.id === Number(id))
+}
+
 function contactName(db, id) {
-  const c = db.contacts.find((x) => x.id === Number(id))
+  const c = contactOf(db, id)
   return c ? c.name : ''
+}
+
+function contactAddress(db, id) {
+  const c = contactOf(db, id)
+  return c ? c.address || '' : ''
 }
 
 function refreshContactName(db) {
   db.records.forEach((r) => {
     r.contactName = contactName(db, r.contactId)
+    r.contactAddress = contactAddress(db, r.contactId)
   })
+}
+
+/* 姓名 + 地址是对象唯一标识：同名必须带地址，同名同地址视为重复 */
+function sameName(db, name, exceptId) {
+  const n = String(name || '').trim()
+  return db.contacts.some((c) => c.name === n && Number(c.id) !== Number(exceptId))
+}
+
+function checkContact(db, body, exceptId) {
+  const name = String(body.name || '').trim()
+  const address = String(body.address || '').trim()
+  if (!name) return { error: '请填写姓名' }
+  if (!address && sameName(db, name, exceptId)) {
+    return { error: '已有同名对象，请填写地址以便区分' }
+  }
+  const dup = db.contacts.some(
+    (c) => c.name === name && String(c.address || '').trim() === address && Number(c.id) !== Number(exceptId)
+  )
+  if (dup) return { error: '姓名和地址都相同，已有这条对象' }
+  return { name, address }
 }
 
 /* ---------------- zip / xlsx 打包（无第三方依赖） ---------------- */
@@ -243,15 +276,15 @@ function buildBackupSql(db) {
   lines.push('CREATE TABLE IF NOT EXISTS contact (')
   lines.push('  id BIGINT PRIMARY KEY AUTO_INCREMENT,')
   lines.push('  name VARCHAR(50) NOT NULL,')
-  lines.push('  phone VARCHAR(30),')
-  lines.push('  address VARCHAR(200),')
+  lines.push('  address VARCHAR(200) NOT NULL DEFAULT \'\',')
   lines.push('  remark VARCHAR(500),')
-  lines.push('  created_at DATETIME, updated_at DATETIME')
+  lines.push('  created_at DATETIME, updated_at DATETIME,')
+  lines.push('  UNIQUE KEY uk_contact_name_address (name,address)')
   lines.push(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
   lines.push('')
   db.contacts.forEach((c) => {
     lines.push(
-      `INSERT INTO contact (id,name,phone,address,remark) VALUES (${c.id},${sqlEscape(c.name)},${sqlEscape(c.phone)},${sqlEscape(c.address)},${sqlEscape(c.remark)});`
+      `INSERT INTO contact (id,name,address,remark) VALUES (${c.id},${sqlEscape(c.name)},${sqlEscape(c.address || '')},${sqlEscape(c.remark)});`
     )
   })
   lines.push('')
@@ -289,7 +322,8 @@ function pageResult(db, params) {
         (r.reason || '').includes(keyword) ||
         (r.giftContent || '').includes(keyword) ||
         (r.remark || '').includes(keyword) ||
-        contactName(db, r.contactId).includes(keyword)
+        contactName(db, r.contactId).includes(keyword) ||
+        contactAddress(db, r.contactId).includes(keyword)
     )
   }
   if (params.direction) rows = rows.filter((r) => r.direction === params.direction)
@@ -301,7 +335,11 @@ function pageResult(db, params) {
   const pageSize = Number(params.pageSize || 20)
   const total = rows.length
   const start = (pageNum - 1) * pageSize
-  const records = rows.slice(start, start + pageSize).map((r) => ({ ...r, contactName: contactName(db, r.contactId) }))
+  const records = rows.slice(start, start + pageSize).map((r) => ({
+    ...r,
+    contactName: contactName(db, r.contactId),
+    contactAddress: contactAddress(db, r.contactId)
+  }))
   return { records, total, pageNum, pageSize }
 }
 
@@ -315,19 +353,50 @@ function overview(db) {
   return { totalCount: db.records.length, totalIn: round2(totalIn), totalOut: round2(totalOut) }
 }
 
-function byContact(db) {
+function byContact(db, params) {
+  const ids = String(params.ids || '')
+    .split(',')
+    .map((v) => Number(v.trim()))
+    .filter((v) => v > 0)
   const map = new Map()
   db.records.forEach((r) => {
     const key = Number(r.contactId)
+    if (ids.length && !ids.includes(key)) return
     if (!map.has(key)) {
-      map.set(key, { contactId: key, contactName: contactName(db, key), count: 0, totalIn: 0, totalOut: 0 })
+      map.set(key, {
+        contactId: key,
+        contactName: contactName(db, key),
+        contactAddress: contactAddress(db, key),
+        count: 0,
+        totalIn: 0,
+        totalOut: 0
+      })
     }
     const item = map.get(key)
     item.count += 1
     if (r.direction === '收到') item.totalIn = round2(item.totalIn + Number(r.amount || 0))
     else item.totalOut = round2(item.totalOut + Number(r.amount || 0))
   })
-  return Array.from(map.values())
+  const all = Array.from(map.values())
+  // 指定对象（如对象列表当前页）时全量返回
+  if (ids.length) return all
+  const limit = Math.min(Number(params.limit || 20), 50)
+  all.sort((a, b) => b.totalIn + b.totalOut - (a.totalIn + a.totalOut))
+  if (all.length <= limit) return all
+  // 对象上千时只留往来最大的若干个，其余折叠成一行
+  const top = all.slice(0, limit)
+  const rest = all.slice(limit)
+  const folded = rest.reduce(
+    (acc, item) => {
+      acc.count += item.count
+      acc.totalIn = round2(acc.totalIn + item.totalIn)
+      acc.totalOut = round2(acc.totalOut + item.totalOut)
+      return acc
+    },
+    { contactId: 0, contactName: `其他对象（${rest.length} 位）`, contactAddress: '', count: 0, totalIn: 0, totalOut: 0 }
+  )
+  top.push(folded)
+  return top
 }
 
 function byMonth(db) {
@@ -406,7 +475,11 @@ function handle(config) {
     }
     db.records.unshift(row)
     saveDb(db)
-    return ok({ ...row, contactName: contactName(db, row.contactId) })
+    return ok({
+      ...row,
+      contactName: contactName(db, row.contactId),
+      contactAddress: contactAddress(db, row.contactId)
+    })
   }
   if (url === '/records' && method === 'put') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
@@ -425,10 +498,11 @@ function handle(config) {
   }
   if (url === '/records/export' && method === 'get') {
     const all = pageResult(db, { ...params, pageNum: 1, pageSize: 100000 })
-    const header = ['日期', '往来对象', '方向', '事由', '类型', '金额', '明细', '备注']
+    const header = ['日期', '往来对象', '对象地址', '方向', '事由', '类型', '金额', '明细', '备注']
     const rows = all.records.map((r) => [
       r.recordDate,
       r.contactName || contactName(db, r.contactId),
+      r.contactAddress || contactAddress(db, r.contactId),
       r.direction,
       r.reason,
       r.giftCategory,
@@ -443,14 +517,46 @@ function handle(config) {
   if (url === '/contacts' && method === 'get') {
     const keyword = (params.keyword || '').trim()
     const list = db.contacts
-      .filter((c) => !keyword || c.name.includes(keyword) || String(c.phone || '').includes(keyword))
+      .filter(
+        (c) => !keyword || c.name.includes(keyword) || String(c.address || '').includes(keyword)
+      )
+      .sort((a, b) => (a.name === b.name ? a.id - b.id : a.name < b.name ? -1 : 1))
       .map((c) => ({ ...c }))
+    const pageNum = Number(params.pageNum || 1)
+    const pageSize = Number(params.pageSize || 20)
+    const start = (pageNum - 1) * pageSize
+    return ok({
+      records: list.slice(start, start + pageSize),
+      total: list.length,
+      pageNum,
+      pageSize
+    })
+  }
+  if (url === '/contacts/options' && method === 'get') {
+    const keyword = (params.keyword || '').trim()
+    const limit = Math.min(Number(params.limit || 20), 50)
+    const list = db.contacts
+      .filter(
+        (c) => !keyword || c.name.includes(keyword) || String(c.address || '').includes(keyword)
+      )
+      .sort((a, b) => (a.name === b.name ? a.id - b.id : a.name < b.name ? -1 : 1))
+      .slice(0, limit)
+      .map((c) => ({ id: c.id, name: c.name, address: c.address || '' }))
     return ok(list)
+  }
+  if (url === '/contacts/all' && method === 'get') {
+    return ok(db.contacts.map((c) => ({ ...c })))
   }
   if (url === '/contacts' && method === 'post') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
-    if (!body.name) return fail(400, '请填写姓名')
-    const row = { id: db.seq.contact++, name: body.name, phone: body.phone || '', address: body.address || '', remark: body.remark || '' }
+    const checked = checkContact(db, body, 0)
+    if (checked.error) return fail(400, checked.error)
+    const row = {
+      id: db.seq.contact++,
+      name: checked.name,
+      address: checked.address,
+      remark: body.remark || ''
+    }
     db.contacts.push(row)
     saveDb(db)
     return ok(row)
@@ -459,8 +565,16 @@ function handle(config) {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const idx = db.contacts.findIndex((x) => x.id === Number(body.id))
     if (idx < 0) return fail(404, '往来对象不存在')
+    const checked = checkContact(db, body, body.id)
+    if (checked.error) return fail(400, checked.error)
     const used = db.records.some((r) => Number(r.contactId) === Number(body.id))
-    db.contacts[idx] = { ...db.contacts[idx], ...body }
+    db.contacts[idx] = {
+      ...db.contacts[idx],
+      name: checked.name,
+      address: checked.address,
+      remark: body.remark || ''
+    }
+    refreshContactName(db)
     saveDb(db)
     return ok({ ...db.contacts[idx], used })
   }
@@ -475,7 +589,7 @@ function handle(config) {
 
   // 统计
   if (url === '/stats/overview') return ok(overview(db))
-  if (url === '/stats/by-contact') return ok(byContact(db))
+  if (url === '/stats/by-contact') return ok(byContact(db, params))
   if (url === '/stats/by-month') return ok(byMonth(db))
 
   // 用户

@@ -17,13 +17,10 @@ public class Contact {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 往来对象姓名 */
+    /** 往来对象姓名（允许重名，同名靠地址区分） */
     private String name;
 
-    /** 联系电话（可选，敏感信息） */
-    private String phone;
-
-    /** 对方地址 */
+    /** 对方地址（非空字符串；同名对象必须靠地址区分） */
     private String address;
 
     /** 备注 */

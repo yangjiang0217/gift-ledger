@@ -46,8 +46,16 @@ public class StatsService {
         return vo;
     }
 
-    public List<ContactStatVO> byContact() {
-        List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
+    /**
+     * 按对象汇总。对象可能上千个，默认只回往来金额最大的 limit 个，其余折叠为“其他”，
+     * 避免一次返回上千行把页面拖死。ids 非空时只统计指定对象（列表页当前页用）。
+     */
+    public List<ContactStatVO> byContact(Integer limit, List<Long> ids) {
+        LambdaQueryWrapper<GiftRecord> rqw = new LambdaQueryWrapper<>();
+        if (ids != null && !ids.isEmpty()) {
+            rqw.in(GiftRecord::getContactId, ids);
+        }
+        List<GiftRecord> records = recordMapper.selectList(rqw);
         Map<Long, Contact> contactMap = contactMapper.selectList(new LambdaQueryWrapper<>()).stream()
                 .collect(Collectors.toMap(Contact::getId, c -> c, (a, b) -> a));
 
@@ -58,6 +66,7 @@ public class StatsService {
                 v.setContactId(id);
                 Contact contact = contactMap.get(id);
                 v.setContactName(contact == null ? "未知" : contact.getName());
+                v.setContactAddress(contact == null ? "" : contact.getAddress());
                 return v;
             });
             BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
@@ -68,7 +77,27 @@ public class StatsService {
                 stat.setTotalOut(stat.getTotalOut().add(amount));
             }
         }
-        return new ArrayList<>(grouped.values());
+        List<ContactStatVO> all = new ArrayList<>(grouped.values());
+        if (ids != null && !ids.isEmpty()) {
+            return all;
+        }
+        int top = limit == null ? 20 : Math.max(1, Math.min(limit, 50));
+        if (all.size() <= top) {
+            return all;
+        }
+        all.sort((a, b) -> b.getTotalIn().add(b.getTotalOut()).compareTo(a.getTotalIn().add(a.getTotalOut())));
+        List<ContactStatVO> result = new ArrayList<>(all.subList(0, top));
+        ContactStatVO other = new ContactStatVO();
+        other.setContactId(0L);
+        other.setContactName("其他对象");
+        other.setContactAddress("合计 " + (all.size() - top) + " 位");
+        for (ContactStatVO v : all.subList(top, all.size())) {
+            other.setCount(other.getCount() + v.getCount());
+            other.setTotalIn(other.getTotalIn().add(v.getTotalIn()));
+            other.setTotalOut(other.getTotalOut().add(v.getTotalOut()));
+        }
+        result.add(other);
+        return result;
     }
 
     public List<MonthStatVO> byMonth() {

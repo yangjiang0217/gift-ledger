@@ -39,12 +39,12 @@
           <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
             <defs>
               <linearGradient id="ring-in" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#16614f" />
-                <stop offset="100%" stop-color="#5cc4a3" />
+                <stop offset="0%" stop-color="#7b5cff" />
+                <stop offset="100%" stop-color="#2ee6c8" />
               </linearGradient>
               <linearGradient id="ring-out" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#a9531f" />
-                <stop offset="100%" stop-color="#e9b071" />
+                <stop offset="0%" stop-color="#ff6b9d" />
+                <stop offset="100%" stop-color="#ffa45c" />
               </linearGradient>
             </defs>
             <circle class="ring-bg" cx="60" cy="60" r="46" />
@@ -68,14 +68,17 @@
     <div class="panel">
       <h3 class="block-title">
         按往来对象汇总
-        <span class="hint">条形长度按本表最大值缩放</span>
+        <span class="hint">只列往来金额最大的 {{ topLimit }} 位，其余合并</span>
       </h3>
       <div v-if="contactStats.length" class="bars stagger">
         <div v-for="row in contactStats" :key="row.contactId" class="bar-row">
           <div class="bar-head">
             <span class="name">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
-              {{ row.contactName || '未指定' }}
+              <span class="who">
+                {{ row.contactName || '未指定' }}
+                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
+              </span>
             </span>
             <span class="count num">{{ row.count }} 笔</span>
             <span class="amounts num">
@@ -93,7 +96,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-else :image-size="70" description="还没有可统计的往来记录" />
+      <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
     </div>
 
     <div class="panel">
@@ -118,7 +121,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-else :image-size="70" description="还没有可统计的往来记录" />
+      <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
     </div>
   </div>
 </template>
@@ -129,6 +132,7 @@ import { overview as fetchOverview, byContact, byMonth } from '../api/stats'
 
 const loading = ref(false)
 const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0 })
+const topLimit = 20
 const contactStats = ref([])
 const monthStats = ref([])
 
@@ -207,7 +211,7 @@ async function load() {
   loading.value = true
   try {
     overview.value = await fetchOverview()
-    contactStats.value = await byContact()
+    contactStats.value = await byContact({ limit: topLimit })
     monthStats.value = await byMonth()
   } finally {
     loading.value = false
@@ -224,6 +228,23 @@ onMounted(load)
   gap: 12px;
   margin-bottom: 14px;
   align-items: stretch;
+}
+
+.bar-head .who {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.bar-head .who .addr {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kpis {
@@ -254,7 +275,19 @@ onMounted(load)
   width: 110px;
   height: 110px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(47, 158, 126, 0.14), rgba(47, 158, 126, 0) 70%);
+  background: radial-gradient(circle, rgba(123, 92, 255, 0.16), rgba(123, 92, 255, 0) 70%);
+}
+
+.kpi:nth-child(2)::after {
+  background: radial-gradient(circle, rgba(46, 230, 200, 0.2), rgba(46, 230, 200, 0) 70%);
+}
+
+.kpi:nth-child(3)::after {
+  background: radial-gradient(circle, rgba(255, 107, 157, 0.18), rgba(255, 107, 157, 0) 70%);
+}
+
+.kpi:nth-child(4)::after {
+  background: radial-gradient(circle, rgba(255, 164, 92, 0.18), rgba(255, 164, 92, 0) 70%);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -395,11 +428,11 @@ onMounted(load)
 }
 
 .sw.in {
-  background: linear-gradient(135deg, #16614f, #5cc4a3);
+  background: linear-gradient(135deg, #7b5cff, #2ee6c8);
 }
 
 .sw.out {
-  background: linear-gradient(135deg, #a9531f, #e9b071);
+  background: linear-gradient(135deg, #ff6b9d, #ffa45c);
 }
 
 /* 条形 */
@@ -433,8 +466,8 @@ onMounted(load)
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #f1efe9;
-  color: #7a6f60;
+  background: #f4f2fe;
+  color: #7d76a6;
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -477,7 +510,7 @@ onMounted(load)
   align-items: center;
   transform-origin: left center;
   animation: grow-x 0.66s var(--ease-out) both;
-  box-shadow: 0 6px 14px -10px rgba(28, 25, 23, 0.5);
+  box-shadow: 0 6px 14px -10px rgba(30, 22, 80, 0.45);
 }
 
 .bar.in {

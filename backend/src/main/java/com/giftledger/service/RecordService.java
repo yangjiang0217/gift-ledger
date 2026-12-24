@@ -28,27 +28,7 @@ public class RecordService {
     private final ContactMapper contactMapper;
 
     public Page<GiftRecord> page(RecordQuery query) {
-        LambdaQueryWrapper<GiftRecord> qw = new LambdaQueryWrapper<>();
-        if (query.getContactId() != null) {
-            qw.eq(GiftRecord::getContactId, query.getContactId());
-        }
-        if (StringUtils.hasText(query.getDirection())) {
-            qw.eq(GiftRecord::getDirection, query.getDirection());
-        }
-        if (StringUtils.hasText(query.getReason())) {
-            qw.like(GiftRecord::getReason, query.getReason());
-        }
-        if (StringUtils.hasText(query.getKeyword())) {
-            qw.and(w -> w.like(GiftRecord::getReason, query.getKeyword())
-                    .or().like(GiftRecord::getGiftContent, query.getKeyword())
-                    .or().like(GiftRecord::getRemark, query.getKeyword()));
-        }
-        if (query.getStartDate() != null) {
-            qw.ge(GiftRecord::getRecordDate, query.getStartDate());
-        }
-        if (query.getEndDate() != null) {
-            qw.le(GiftRecord::getRecordDate, query.getEndDate());
-        }
+        LambdaQueryWrapper<GiftRecord> qw = buildWrapper(query);
         qw.orderByDesc(GiftRecord::getRecordDate).orderByDesc(GiftRecord::getId);
 
         Page<GiftRecord> page = recordMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), qw);
@@ -104,6 +84,7 @@ public class RecordService {
             RecordExportVO vo = new RecordExportVO();
             vo.setRecordDate(r.getRecordDate() == null ? "" : r.getRecordDate().toString());
             vo.setContactName(r.getContactName());
+            vo.setContactAddress(r.getContactAddress());
             vo.setDirection(r.getDirection());
             vo.setReason(r.getReason());
             vo.setGiftCategory(r.getGiftCategory());
@@ -127,9 +108,19 @@ public class RecordService {
             qw.like(GiftRecord::getReason, query.getReason());
         }
         if (StringUtils.hasText(query.getKeyword())) {
-            qw.and(w -> w.like(GiftRecord::getReason, query.getKeyword())
-                    .or().like(GiftRecord::getGiftContent, query.getKeyword())
-                    .or().like(GiftRecord::getRemark, query.getKeyword()));
+            String kw = query.getKeyword().trim();
+            // 对象姓名/地址也可能重名，先查出匹配的对象，再与记录字段一起做 OR
+            List<Long> contactIds = contactMapper.selectList(new LambdaQueryWrapper<Contact>()
+                            .and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw)))
+                    .stream().map(Contact::getId).collect(Collectors.toList());
+            qw.and(w -> {
+                w.like(GiftRecord::getReason, kw)
+                        .or().like(GiftRecord::getGiftContent, kw)
+                        .or().like(GiftRecord::getRemark, kw);
+                if (!contactIds.isEmpty()) {
+                    w.or().in(GiftRecord::getContactId, contactIds);
+                }
+            });
         }
         if (query.getStartDate() != null) {
             qw.ge(GiftRecord::getRecordDate, query.getStartDate());
@@ -151,8 +142,14 @@ public class RecordService {
         if (contactIds.isEmpty()) {
             return;
         }
-        Map<Long, String> nameMap = contactMapper.selectBatchIds(contactIds).stream()
-                .collect(Collectors.toMap(Contact::getId, Contact::getName, (a, b) -> a));
-        records.forEach(r -> r.setContactName(nameMap.get(r.getContactId())));
+        Map<Long, Contact> contactMap = contactMapper.selectBatchIds(contactIds).stream()
+                .collect(Collectors.toMap(Contact::getId, c -> c, (a, b) -> a));
+        records.forEach(r -> {
+            Contact c = contactMap.get(r.getContactId());
+            if (c != null) {
+                r.setContactName(c.getName());
+                r.setContactAddress(c.getAddress());
+            }
+        });
     }
 }

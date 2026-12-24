@@ -28,12 +28,13 @@ CREATE TABLE IF NOT EXISTS sys_user (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS contact (
   id         BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
-  name       VARCHAR(50)  NOT NULL COMMENT '往来对象姓名',
-  phone      VARCHAR(20)  COMMENT '联系电话（可选，敏感信息）',
-  address    VARCHAR(200) COMMENT '对方地址',
+  name       VARCHAR(50)  NOT NULL COMMENT '往来对象姓名（可能重名）',
+  address    VARCHAR(200) NOT NULL DEFAULT '' COMMENT '对方地址：同名对象靠地址区分，必填项按业务规则校验',
   remark     VARCHAR(500) COMMENT '备注',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  UNIQUE KEY uk_contact_name_address (name, address) COMMENT '姓名+地址唯一，防止同一个对象重复建档',
+  KEY idx_contact_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='往来联系人表';
 
 -- ---------------------------------------------------------------------

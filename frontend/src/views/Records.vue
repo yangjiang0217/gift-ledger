@@ -19,43 +19,33 @@
       <el-input
         v-model="query.keyword"
         class="kw"
-        placeholder="搜对象、事由、明细"
+        placeholder="搜对象、地址、事由"
         clearable
         :prefix-icon="Search"
       />
-      <div class="adv" :class="{ open: showAdv }">
+      <div class="adv">
         <el-select v-model="query.direction" class="sel" placeholder="全部方向" clearable>
           <el-option label="收到" value="收到" />
           <el-option label="送出" value="送出" />
         </el-select>
-        <el-select v-model="query.contactId" class="sel wide" placeholder="全部对象" clearable>
-          <el-option v-for="c in contacts" :key="c.id" :label="c.name" :value="c.id" />
-        </el-select>
-        <el-date-picker
-          v-model="dateRange"
-          class="range"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          value-format="YYYY-MM-DD"
-        />
-      </div>
-      <div class="quick">
-        <button
-          v-for="q in quickTabs"
-          :key="q.key"
-          type="button"
-          class="chip"
-          :class="{ on: quick === q.key }"
-          @click="applyQuick(q.key)"
+        <el-select
+          v-model="query.contactId"
+          class="sel wide"
+          placeholder="全部对象"
+          clearable
+          filterable
+          remote
+          :remote-method="searchContacts"
+          :loading="contactLoading"
         >
-          {{ q.label }}
-        </button>
+          <el-option
+            v-for="c in contacts"
+            :key="c.id"
+            :label="contactLabel(c)"
+            :value="c.id"
+          />
+        </el-select>
       </div>
-      <button type="button" class="chip adv-toggle" :class="{ on: showAdv || advCount > 0 }" @click="showAdv = !showAdv">
-        筛选<em v-if="advCount">·{{ advCount }}</em>
-      </button>
       <el-button text class="reset" @click="resetQuery">重置</el-button>
     </div>
     </div>
@@ -78,7 +68,10 @@
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
-              {{ row.contactName || '未指定' }}
+              <span class="who">
+                {{ row.contactName || '未指定' }}
+                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
+              </span>
             </span>
           </template>
         </el-table-column>
@@ -138,7 +131,10 @@
           <div class="m-top">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
-              {{ row.contactName || '未指定' }}
+              <span class="who">
+                {{ row.contactName || '未指定' }}
+                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
+              </span>
             </span>
             <span class="amount num" :class="row.direction === '收到' ? 'in' : 'out'">
               {{ row.amount != null ? '¥' + Number(row.amount).toFixed(2) : '—' }}
@@ -162,7 +158,7 @@
         </article>
       </div>
 
-      <el-empty v-if="!loading && !list.length" :image-size="76" description="还没有符合条件的记录">
+      <el-empty v-if="!loading && !list.length" :image-size="76" description="还没有符合条件的记录，换个筛选试试 ✨">
         <el-button v-if="writable" type="primary" @click="openCreate">记一笔</el-button>
         <el-button v-else text @click="resetQuery">清空筛选条件</el-button>
       </el-empty>
@@ -183,8 +179,21 @@
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑记录' : '新增记录'" width="480px">
       <el-form :model="form" label-width="80px">
         <el-form-item label="往来对象">
-          <el-select v-model="form.contactId" placeholder="选择对象" style="width: 100%">
-            <el-option v-for="c in contacts" :key="c.id" :label="c.name" :value="c.id" />
+          <el-select
+            v-model="form.contactId"
+            placeholder="搜索姓名或地址后选择"
+            style="width: 100%"
+            filterable
+            remote
+            :remote-method="searchContacts"
+            :loading="contactLoading"
+          >
+            <el-option
+              v-for="c in contacts"
+              :key="c.id"
+              :label="contactLabel(c)"
+              :value="c.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="日期">
@@ -242,7 +251,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, createRecord, updateRecord, deleteRecord } from '../api/record'
-import { listContacts } from '../api/contact'
+import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 
 const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -252,18 +261,6 @@ const list = ref([])
 const contacts = ref([])
 const loading = ref(false)
 const total = ref(0)
-const dateRange = ref([])
-const showAdv = ref(false)
-
-/* 高级筛选里已设置的条件个数，用于按钮上的角标 */
-const advCount = computed(() => {
-  let n = 0
-  if (query.direction) n += 1
-  if (query.contactId) n += 1
-  if (dateRange.value && dateRange.value.length === 2) n += 1
-  return n
-})
-const quick = ref('all')
 const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', direction: '', contactId: null })
 const dialogVisible = ref(false)
 const saving = ref(false)
@@ -272,38 +269,44 @@ const form = reactive({
   amount: null, giftContent: '', direction: '收到', remark: '', version: null
 })
 
-const quickTabs = [
-  { key: 'all', label: '全部' },
-  { key: 'month', label: '本月' },
-  { key: 'year', label: '今年' }
-]
 const amountPresets = [200, 300, 500, 800, 1000]
+
+/* 同名对象靠地址区分，下拉里把地址一起显示 */
+function contactLabel(c) {
+  return c.address ? `${c.name} · ${c.address}` : c.name
+}
 
 const filterHint = computed(() => {
   const parts = []
   if (query.keyword) parts.push(`关键字「${query.keyword}」`)
   if (query.direction) parts.push(query.direction)
   const contact = contacts.value.find((c) => c.id === query.contactId)
-  if (contact) parts.push(contact.name)
-  if (dateRange.value && dateRange.value.length === 2) {
-    parts.push(`${dateRange.value[0]} 至 ${dateRange.value[1]}`)
-  }
+  if (contact) parts.push(contactLabel(contact))
   return parts.join(' · ')
 })
 
-async function loadContacts() {
-  contacts.value = await listContacts('')
+const contactLoading = ref(false)
+let contactTimer = null
+
+/* 对象上千个时不能一次拉全量，输入关键字（姓名或地址）再远程检索 */
+async function searchContacts(kw) {
+  if (contactTimer) clearTimeout(contactTimer)
+  contactLoading.value = true
+  contactTimer = setTimeout(async () => {
+    try {
+      contacts.value = await contactOptions(kw || '', 20)
+    } catch (e) {
+      contacts.value = []
+    } finally {
+      contactLoading.value = false
+    }
+  }, 220)
 }
 
 async function load() {
   loading.value = true
   try {
-    const params = { ...query }
-    if (dateRange.value && dateRange.value.length === 2) {
-      params.startDate = dateRange.value[0]
-      params.endDate = dateRange.value[1]
-    }
-    const data = await pageRecords(params)
+    const data = await pageRecords({ ...query })
     list.value = data.records
     total.value = data.total
   } finally {
@@ -314,7 +317,7 @@ async function load() {
 /* 条件一改就查，不用每次都点查询按钮；分页改动同样走这里 */
 let timer = null
 watch(
-  [() => ({ ...query }), dateRange],
+  () => ({ ...query }),
   () => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(load, 260)
@@ -322,33 +325,11 @@ watch(
   { deep: true }
 )
 
-function pad(n) {
-  return String(n).padStart(2, '0')
-}
-
-function applyQuick(key) {
-  quick.value = key
-  const now = new Date()
-  if (key === 'all') {
-    dateRange.value = []
-    return
-  }
-  if (key === 'month') {
-    const start = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`
-    const end = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`
-    dateRange.value = [start, end]
-    return
-  }
-  dateRange.value = [`${now.getFullYear()}-01-01`, `${now.getFullYear()}-12-31`]
-}
-
 function resetQuery() {
   query.keyword = ''
   query.direction = ''
   query.contactId = null
   query.pageNum = 1
-  quick.value = 'all'
-  dateRange.value = []
 }
 
 function openCreate() {
@@ -390,7 +371,7 @@ async function onSave() {
 }
 
 async function onDelete(row) {
-  const who = row.contactName || '未指定对象'
+  const who = row.contactAddress ? `${row.contactName || '未指定对象'}（${row.contactAddress}）` : row.contactName || '未指定对象'
   await ElMessageBox.confirm(
     `确定删除「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」这条记录吗？删除后不可恢复。`,
     '删除记录',
@@ -402,18 +383,13 @@ async function onDelete(row) {
 }
 
 async function onExport() {
-  const params = { ...query }
-  if (dateRange.value && dateRange.value.length === 2) {
-    params.startDate = dateRange.value[0]
-    params.endDate = dateRange.value[1]
-  }
-  const blob = await exportRecords(params)
+  const blob = await exportRecords({ ...query })
   saveBlob(blob, '人情记录.xlsx')
   ElMessage.success('已导出')
 }
 
 onMounted(() => {
-  loadContacts()
+  searchContacts('')
   load()
 })
 </script>
@@ -438,10 +414,6 @@ onMounted(() => {
   display: contents;
 }
 
-.adv-toggle {
-  display: none;
-}
-
 .filters .kw {
   width: 232px;
 }
@@ -452,16 +424,6 @@ onMounted(() => {
 
 .filters .sel.wide {
   width: 130px;
-}
-
-.filters .range {
-  width: 260px;
-}
-
-.quick {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
 }
 
 .chip {
@@ -518,11 +480,29 @@ onMounted(() => {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #f1efe9;
-  color: #7a6f60;
+  background: #f4f2fe;
+  color: #7d76a6;
   font-size: 12px;
   font-weight: 600;
   flex: none;
+}
+
+/* 姓名 + 地址：同名对象靠地址区分 */
+.who {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.who .addr {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dir {
@@ -563,7 +543,7 @@ onMounted(() => {
   padding: 1px 8px;
   border-radius: 6px;
   background: #f5f2ec;
-  color: #7a6f60;
+  color: #7d76a6;
   font-size: 12px;
 }
 
@@ -677,7 +657,7 @@ onMounted(() => {
   }
   .app-sticky .page-title {
     font-size: 21px;
-    background: linear-gradient(120deg, #14372e, #1f6f5c 55%, #2f9e7e);
+    background: linear-gradient(120deg, #4a2ed6, #7b5cff 55%, #2ee6c8);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -699,11 +679,25 @@ onMounted(() => {
     color: #fff;
     cursor: pointer;
     z-index: 40;
-    box-shadow: 0 14px 32px -12px rgba(31, 111, 92, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+    box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
     transition: transform 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out);
+    animation: fab-breathe 3.2s var(--ease-out) infinite;
   }
   .fab:active {
     transform: scale(0.95);
+  }
+  @keyframes fab-breathe {
+    0%, 100% {
+      box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 0 rgba(46, 230, 200, 0.4);
+    }
+    55% {
+      box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 11px rgba(46, 230, 200, 0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fab {
+      animation: none;
+    }
   }
   .page-head {
     align-items: flex-start;
@@ -716,45 +710,29 @@ onMounted(() => {
     gap: 8px;
     padding: 12px;
   }
-  .filters .kw,
-  .filters .range {
+  .filters .kw {
     width: 100%;
   }
   .adv {
-    display: none;
-    width: 100%;
-    order: 5;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .adv.open {
     display: flex;
+    flex: 1;
+    gap: 8px;
+    order: 2;
+    min-width: 0;
   }
-  .adv .range {
-    width: 100%;
-  }
-  .adv-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    order: 3;
-  }
-  .adv-toggle em {
-    font-style: normal;
-  }
+  .adv .sel,
+  .adv .sel.wide,
   .filters .sel,
   .filters .sel.wide {
     flex: 1;
     width: auto;
-    min-width: 110px;
-  }
-  .quick {
-    margin-left: 0;
-    order: 3;
+    min-width: 0;
   }
   .reset {
-    order: 4;
-    margin-left: auto;
+    order: 3;
+    flex: none;
+    margin: 0;
+    padding: 0 2px;
   }
   .list-panel {
     flex: 1;

@@ -25,8 +25,10 @@ public class StatsController {
     }
 
     @GetMapping("/by-contact")
-    public Result<List<ContactStatVO>> byContact() {
-        return Result.ok(statsService.byContact());
+    public Result<List<ContactStatVO>> byContact(
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) List<Long> ids) {
+        return Result.ok(statsService.byContact(limit, ids));
     }
 
     @GetMapping("/by-month")

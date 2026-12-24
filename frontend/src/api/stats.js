@@ -1,5 +1,8 @@
 import request from './request'
 
 export const overview = () => request.get('/stats/overview')
-export const byContact = () => request.get('/stats/by-contact')
+
+/* 对象可能上千，默认只取往来最大的若干个；传 ids 时只统计这些对象 */
+export const byContact = (params) => request.get('/stats/by-contact', { params })
+
 export const byMonth = () => request.get('/stats/by-month')

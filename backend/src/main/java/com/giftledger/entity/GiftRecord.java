@@ -59,4 +59,8 @@ public class GiftRecord {
     /** 关联联系人姓名（非表字段，列表展示用） */
     @TableField(exist = false)
     private String contactName;
+
+    /** 关联联系人地址（非表字段，重名时用于区分对象） */
+    @TableField(exist = false)
+    private String contactAddress;
 }

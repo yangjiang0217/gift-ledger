@@ -14,6 +14,9 @@ public class RecordExportVO {
     @ExcelProperty("往来对象")
     private String contactName;
 
+    @ExcelProperty("对象地址")
+    private String contactAddress;
+
     @ExcelProperty("方向")
     private String direction;
 
