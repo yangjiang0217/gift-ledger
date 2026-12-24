@@ -102,4 +102,47 @@ function onLogout() {
   display: flex;
   gap: 10px;
 }
+
+/* 手机窄屏：侧边栏改为顶部横向导航，避免 200px 侧栏在 390px 屏上挤掉主体 */
+@media (max-width: 768px) {
+  .layout {
+    flex-direction: column;
+  }
+  .aside {
+    width: 100% !important;
+    height: auto;
+  }
+  .logo {
+    padding: 10px 0;
+    font-size: 16px;
+  }
+  .aside .el-menu {
+    display: flex;
+  }
+  .aside .el-menu-item {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    line-height: 42px;
+    padding: 0 6px !important;
+    text-align: center;
+    font-size: 13px;
+  }
+  .header {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .actions .el-button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  :deep(.el-main) {
+    padding: 10px;
+  }
+  :deep(.el-table) {
+    font-size: 13px;
+  }
+}
 </style>
