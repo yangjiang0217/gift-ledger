@@ -36,6 +36,7 @@
       <el-form-item label="类型">
         <el-select v-model="form.giftCategory" placeholder="选择类型" style="width: 100%">
           <el-option label="现金" value="现金" />
+          <el-option label="微信" value="微信" />
           <el-option label="实物" value="实物" />
           <el-option label="烟酒" value="烟酒" />
           <el-option label="请客" value="请客" />

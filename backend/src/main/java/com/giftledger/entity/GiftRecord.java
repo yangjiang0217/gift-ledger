@@ -30,7 +30,7 @@ public class GiftRecord {
     /** 事由：结婚、满月、乔迁、生日、丧事等 */
     private String reason;
 
-    /** 礼品类型：现金、实物、烟酒、请客、其他 */
+    /** 礼品类型：现金、微信、实物、烟酒、请客、其他 */
     private String giftCategory;
 
     /** 金额（现金类填写，实物可空） */

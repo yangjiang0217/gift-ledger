@@ -8,7 +8,7 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v4'
+const DB_KEY = 'gift_ledger_demo_db_v5'
 
 const DEMO_USERS = [
   { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin' },
@@ -33,11 +33,12 @@ function seedDb() {
       { id: 5, contactId: 5, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '赵六家孩子满月' },
       { id: 4, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '幸福小区那位张三' },
       { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '' },
+      { id: 14, contactId: 2, recordDate: '2026-12-24', reason: '过节', giftCategory: '微信', amount: 200, giftContent: '微信红包', direction: '收到', remark: '' },
       // 放两条去年的，按年汇总才有对比
       { id: 2, contactId: 3, recordDate: '2025-10-01', reason: '过节', giftCategory: '礼品', amount: 300, giftContent: '大闸蟹券', direction: '收到', remark: '' },
       { id: 1, contactId: 5, recordDate: '2025-05-20', reason: '结婚', giftCategory: '现金', amount: 600, giftContent: '红包', direction: '送出', remark: '赵六结婚' }
     ],
-    seq: { contact: 6, record: 10, user: 4 }
+    seq: { contact: 6, record: 15, user: 4 }
   }
 }
 

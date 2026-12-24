@@ -11,7 +11,6 @@
       </div>
       <div class="head-ops">
         <el-button @click="onExport">导出 Excel</el-button>
-        <el-button v-if="writable" type="primary" class="add-inline" @click="openCreate">新增记录</el-button>
       </div>
     </div>
 
@@ -159,7 +158,7 @@
       </div>
 
       <el-empty v-if="!loading && !list.length" :image-size="76" description="还没有符合条件的记录，换个筛选试试 ✨">
-        <el-button v-if="writable" type="primary" @click="openCreate">记一笔</el-button>
+        <p v-if="writable" class="empty-hint">记一笔在底部中间，随时都能点</p>
         <el-button v-else text @click="resetQuery">清空筛选条件</el-button>
       </el-empty>
 
@@ -182,12 +181,6 @@
       :default-contact-id="query.contactId"
       @saved="onSaved"
     />
-
-    <button v-if="writable" type="button" class="fab" aria-label="新增记录" @click="openCreate">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
-        <path d="M12 5v14M5 12h14" stroke-linecap="round" />
-      </svg>
-    </button>
   </div>
 </template>
 
@@ -275,11 +268,6 @@ function resetQuery() {
   query.direction = ''
   query.contactId = null
   query.pageNum = 1
-}
-
-function openCreate() {
-  editing.value = null
-  dialogVisible.value = true
 }
 
 function openEdit(row) {
@@ -632,11 +620,6 @@ onUnmounted(() => {
 }
 
 /* 手机 */
-/* 悬浮新增：只在 App 外壳下出现 */
-.fab {
-  display: none;
-}
-
 @media (max-width: 768px) {
   /* 页面不整体滚动：标题与筛选固定，只有列表区域滚动 */
   .page-fill {
@@ -649,7 +632,13 @@ onUnmounted(() => {
     flex: none;
     margin: 0 0 10px;
   }
-  .app-sticky .page-head {
+  .app-sticky .empty-hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.page-head {
     margin-bottom: 8px;
   }
   .app-sticky .page-title {
@@ -658,43 +647,6 @@ onUnmounted(() => {
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-  }
-  .add-inline {
-    display: none;
-  }
-  .fab {
-    display: grid;
-    place-items: center;
-    position: fixed;
-    right: 16px;
-    bottom: calc(78px + env(safe-area-inset-bottom));
-    width: 54px;
-    height: 54px;
-    border: none;
-    border-radius: 50%;
-    background-image: var(--grad-brand);
-    color: #fff;
-    cursor: pointer;
-    z-index: 40;
-    box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
-    transition: transform 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out);
-    animation: fab-breathe 3.2s var(--ease-out) infinite;
-  }
-  .fab:active {
-    transform: scale(0.95);
-  }
-  @keyframes fab-breathe {
-    0%, 100% {
-      box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 0 rgba(46, 230, 200, 0.4);
-    }
-    55% {
-      box-shadow: 0 14px 32px -12px rgba(108, 92, 231, 0.6), 0 0 0 11px rgba(46, 230, 200, 0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fab {
-      animation: none;
-    }
   }
   .page-head {
     align-items: flex-start;

@@ -94,31 +94,6 @@
     </div>
 
     <div class="panel">
-      <h3 class="block-title">按月汇总</h3>
-      <div v-if="monthStats.length" class="bars stagger">
-        <div v-for="row in monthStats" :key="row.month" class="bar-row">
-          <div class="bar-head">
-            <span class="name num">{{ row.month }}</span>
-            <span class="count num">{{ row.count }} 笔</span>
-            <span class="amounts num">
-              <em v-if="row.totalIn > 0" class="in">收 {{ fmt(row.totalIn) }}</em>
-              <em v-if="row.totalOut > 0" class="out">送 {{ fmt(row.totalOut) }}</em>
-            </span>
-          </div>
-          <div class="bar-track">
-            <div class="bar in" :style="{ width: pct(row.totalIn, monthMax) }">
-              <span v-if="row.totalIn > 0" class="bar-val num">收 {{ fmt(row.totalIn) }}</span>
-            </div>
-            <div class="bar out" :style="{ width: pct(row.totalOut, monthMax) }">
-              <span v-if="row.totalOut > 0" class="bar-val num">送 {{ fmt(row.totalOut) }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <el-empty v-else :image-size="70" description="还没有可统计的往来记录，先记几笔吧 🌱" />
-    </div>
-
-    <div class="panel">
       <h3 class="block-title">
         按年汇总
         <span class="hint">一年一行，看这几年人情往来的起落</span>
@@ -150,7 +125,7 @@
       <div class="panel">
         <h3 class="block-title">
           按类型
-          <span class="hint">现金、实物、烟酒这类有限分类</span>
+          <span class="hint">现金、微信、实物、烟酒这类有限分类</span>
         </h3>
         <div v-if="categoryStats.length" class="chips stagger">
           <span v-for="row in categoryStats" :key="row.name" class="chip">
@@ -205,14 +180,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { overview as fetchOverview, byContact, byMonth, byYear, byReason, byCategory } from '../api/stats'
+import { overview as fetchOverview, byContact, byYear, byReason, byCategory } from '../api/stats'
 import { contactOptions as fetchContactOptions } from '../api/contact'
 
 const loading = ref(false)
 const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0, unknownAmountCount: 0 })
 const reasonStats = ref([])
 const categoryStats = ref([])
-const monthStats = ref([])
 const yearStats = ref([])
 
 const router = useRouter()
@@ -282,9 +256,6 @@ function ringStyle(percent, offsetPercent) {
 const reasonMax = computed(() =>
   Math.max(1, ...reasonStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
 )
-const monthMax = computed(() =>
-  Math.max(1, ...monthStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
-)
 const yearMax = computed(() =>
   Math.max(1, ...yearStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
 )
@@ -339,7 +310,6 @@ async function load() {
     overview.value = await fetchOverview()
     reasonStats.value = await byReason({ limit: 12 })
     categoryStats.value = await byCategory({ limit: 12 })
-    monthStats.value = await byMonth()
     yearStats.value = await byYear()
     searchContacts('')
   } finally {

@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS gift_record (
   contact_id    BIGINT NOT NULL COMMENT '关联联系人ID',
   record_date   DATE NOT NULL COMMENT '人情发生日期（仅年月日）',
   reason        VARCHAR(50)  COMMENT '事由：结婚、满月、乔迁、生日、丧事等',
-  gift_category VARCHAR(20)  COMMENT '礼品类型：现金、实物、烟酒、请客、其他',
+  gift_category VARCHAR(20)  COMMENT '礼品类型：现金、微信、实物、烟酒、请客、其他',
   amount        DECIMAL(12,2) COMMENT '金额（现金类填写，实物可空）',
   gift_content  VARCHAR(200) COMMENT '礼品明细：金额或物品名称',
   direction     VARCHAR(10) NOT NULL COMMENT '方向：收到、送出',

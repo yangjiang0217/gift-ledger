@@ -93,6 +93,7 @@
         <span class="tlabel">{{ t.label }}</span>
       </button>
       <button type="button" class="tab-add" aria-label="记一笔" @click="openQuickRecord">
+        <span class="bump" aria-hidden="true"></span>
         <span class="plus">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4">
             <path d="M12 5v14M5 12h14" stroke-linecap="round" />
@@ -590,10 +591,11 @@ function onLogout() {
   background: linear-gradient(180deg, rgba(123, 92, 255, 0.16), rgba(46, 230, 200, 0.08));
   color: var(--brand);
 }
-/* 中间凸起的记账按钮 */
+/* 中间记账：嵌在底栏里，从栏体中间拱起来，不脱离栏体悬浮 */
 .tab-add {
+  position: relative;
   flex: none;
-  width: 62px;
+  width: 66px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -607,49 +609,48 @@ function onLogout() {
   cursor: pointer;
 }
 
+/* 凸台：与底栏同色，把按钮下半截包进栏体，看起来是栏体长出来的 */
+.tab-add .bump {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 58px;
+  height: 72px;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .tab-add .plus {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  margin-top: -22px;
+  width: 44px;
+  height: 44px;
+  /* 负 margin 在 flex-end 下不会让按钮位移，靠 top 真正把按钮顶出栏外 */
+  top: -8px;
+  margin-top: -14px;
   border-radius: 50%;
   color: #fff;
   background: var(--grad-brand);
-  box-shadow:
-    0 10px 24px -8px rgba(108, 92, 231, 0.7),
-    0 0 0 5px rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 18px -10px rgba(108, 92, 231, 0.65);
   transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
 }
 
 .tab-add:active .plus {
   transform: scale(0.94);
+  box-shadow: 0 4px 10px -8px rgba(108, 92, 231, 0.6);
 }
 
 .tab-add .tlabel {
+  position: relative;
+  z-index: 1;
   font-size: 10.5px;
   letter-spacing: 0.2px;
   color: var(--ink-2);
-  margin-top: 2px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tab-add .plus {
-    animation: breathe 3.6s ease-in-out infinite;
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    box-shadow:
-      0 10px 24px -8px rgba(108, 92, 231, 0.62),
-      0 0 0 5px rgba(255, 255, 255, 0.96);
-  }
-  50% {
-    box-shadow:
-      0 12px 30px -6px rgba(108, 92, 231, 0.78),
-      0 0 0 5px rgba(255, 255, 255, 0.96);
-  }
+  margin-top: 0;
 }
 </style>
