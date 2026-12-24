@@ -37,10 +37,6 @@
       <div class="quick">
         <el-button size="small" text :disabled="startNo <= 1" @click="prevPage">上一页</el-button>
         <el-button size="small" text :disabled="endNo >= data.totalNo" @click="nextPage">下一页</el-button>
-        <span class="divider"></span>
-        <el-button size="small" text @click="setRange(1, 20)">头 20 条</el-button>
-        <el-button size="small" text @click="setRange(Math.max(1, data.totalNo - 19), data.totalNo)">尾 20 条</el-button>
-        <el-button size="small" text @click="setRange(1, data.totalNo)">全部</el-button>
       </div>
     </div>
 
@@ -185,14 +181,6 @@ function prevPage() {
   }, 900)
 }
 
-function setRange(from, to) {
-  const f = Math.max(1, from || 1)
-  const t = Math.max(f, to || f)
-  pageSpan.value = Math.max(1, t - f + 1)
-  applyRange(f, t)
-  load()
-}
-
 /* 每次打开都从第一段开始，且把越界的旧区间重置，免得上次填的数字带过来 */
 function onOpen() {
   startNo.value = 1
@@ -302,13 +290,6 @@ async function copyText() {
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-}
-
-.picker .quick .divider {
-  width: 1px;
-  height: 14px;
-  margin: 0 4px;
-  background: rgba(108, 92, 231, 0.25);
 }
 
 .body {
