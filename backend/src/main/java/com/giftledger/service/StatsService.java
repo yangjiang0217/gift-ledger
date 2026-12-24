@@ -30,8 +30,13 @@ public class StatsService {
     private static final DateTimeFormatter MONTH_FMT = DateTimeFormatter.ofPattern("yyyy-MM");
     private static final DateTimeFormatter YEAR_FMT = DateTimeFormatter.ofPattern("yyyy");
 
+    /** 统计只算正常记录，已作废的不进任何口径 */
+    private LambdaQueryWrapper<GiftRecord> activeRecords() {
+        return new LambdaQueryWrapper<GiftRecord>().eq(GiftRecord::getStatus, 1);
+    }
+
     public OverviewVO overview() {
-        List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
+        List<GiftRecord> records = recordMapper.selectList(activeRecords());
         OverviewVO vo = new OverviewVO();
         vo.setTotalCount(records.size());
         BigDecimal in = BigDecimal.ZERO;
@@ -59,7 +64,7 @@ public class StatsService {
      * 避免一次返回上千行把页面拖死。ids 非空时只统计指定对象（列表页当前页用）。
      */
     public List<ContactStatVO> byContact(Integer limit, List<Long> ids) {
-        LambdaQueryWrapper<GiftRecord> rqw = new LambdaQueryWrapper<>();
+        LambdaQueryWrapper<GiftRecord> rqw = activeRecords();
         if (ids != null && !ids.isEmpty()) {
             rqw.in(GiftRecord::getContactId, ids);
         }
@@ -113,14 +118,14 @@ public class StatsService {
      * 不会像对象一样越用越多；超出 limit 的合并成“其他事由”。
      */
     public List<GroupStatVO> byReason(Integer limit) {
-        return groupBy(recordMapper.selectList(new LambdaQueryWrapper<>()), true, limit);
+        return groupBy(recordMapper.selectList(activeRecords()), true, limit);
     }
 
     /**
      * 按类型汇总（现金/实物/烟酒等），维度同样有限。
      */
     public List<GroupStatVO> byCategory(Integer limit) {
-        return groupBy(recordMapper.selectList(new LambdaQueryWrapper<>()), false, limit);
+        return groupBy(recordMapper.selectList(activeRecords()), false, limit);
     }
 
     private List<GroupStatVO> groupBy(List<GiftRecord> records, boolean byReason, Integer limit) {
@@ -163,7 +168,7 @@ public class StatsService {
      * 按年汇总：一年一行，跨年对比用。
      */
     public List<YearStatVO> byYear() {
-        List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
+        List<GiftRecord> records = recordMapper.selectList(activeRecords());
         Map<String, YearStatVO> grouped = new TreeMap<>();
         for (GiftRecord r : records) {
             if (r.getRecordDate() == null) {
@@ -187,7 +192,7 @@ public class StatsService {
     }
 
     public List<MonthStatVO> byMonth() {
-        List<GiftRecord> records = recordMapper.selectList(new LambdaQueryWrapper<>());
+        List<GiftRecord> records = recordMapper.selectList(activeRecords());
         Map<String, MonthStatVO> grouped = new TreeMap<>();
         for (GiftRecord r : records) {
             if (r.getRecordDate() == null) {

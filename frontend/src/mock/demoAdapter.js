@@ -36,16 +36,16 @@ function seedDb() {
       { id: 5, name: '赵六', address: '城西公寓 A 座 1801', remark: '', status: 1 }
     ],
     records: [
-      { id: 8, contactId: 2, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '' },
-      { id: 7, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '南湖新村那位张三' },
-      { id: 6, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '' },
-      { id: 5, contactId: 5, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '赵六家孩子满月' },
-      { id: 4, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '幸福小区那位张三' },
-      { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '' },
-      { id: 14, contactId: 2, recordDate: '2026-12-24', reason: '过节', giftCategory: '微信', amount: 200, giftContent: '微信红包', direction: '收到', remark: '' },
+      { id: 8, contactId: 2, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '', status: 1 },
+      { id: 7, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '南湖新村那位张三', status: 1 },
+      { id: 6, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '', status: 1 },
+      { id: 5, contactId: 5, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '赵六家孩子满月', status: 1 },
+      { id: 4, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '幸福小区那位张三', status: 1 },
+      { id: 3, contactId: 1, recordDate: '2026-10-06', reason: '中秋', giftCategory: '礼品', amount: 200, giftContent: '月饼两盒', direction: '送出', remark: '', status: 1 },
+      { id: 14, contactId: 2, recordDate: '2026-12-24', reason: '过节', giftCategory: '微信', amount: 200, giftContent: '微信红包', direction: '收到', remark: '', status: 1 },
       // 放两条去年的，按年汇总才有对比
-      { id: 2, contactId: 3, recordDate: '2025-10-01', reason: '过节', giftCategory: '礼品', amount: 300, giftContent: '大闸蟹券', direction: '收到', remark: '' },
-      { id: 1, contactId: 5, recordDate: '2025-05-20', reason: '结婚', giftCategory: '现金', amount: 600, giftContent: '红包', direction: '送出', remark: '赵六结婚' }
+      { id: 2, contactId: 3, recordDate: '2025-10-01', reason: '过节', giftCategory: '礼品', amount: 300, giftContent: '大闸蟹券', direction: '收到', remark: '', status: 1 },
+      { id: 1, contactId: 5, recordDate: '2025-05-20', reason: '结婚', giftCategory: '现金', amount: 600, giftContent: '红包', direction: '送出', remark: '赵六结婚', status: 1 }
     ],
     // 账号跟着库一起存，停用状态刷新后还在
     users: DEFAULT_USERS.map((u) => ({ ...u })),
@@ -73,6 +73,13 @@ function loadDb() {
             }
           })
           if (dirty) localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        // 老库的记录没有作废字段，统一补成正常，否则会被“只查正常记录”过滤掉
+        if (Array.isArray(db.records) && db.records.some((r) => r.status === undefined)) {
+          db.records.forEach((r) => {
+            if (r.status === undefined) r.status = 1
+          })
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
         // 老库的对象没有停用字段，统一补成启用
         if (Array.isArray(db.contacts) && db.contacts.some((c) => c.status === undefined)) {
@@ -360,6 +367,7 @@ function buildBackupSql(db) {
   lines.push('  amount DECIMAL(12,2), gift_content VARCHAR(200),')
   lines.push('  direction VARCHAR(10), remark VARCHAR(500),')
   lines.push('  creator_id BIGINT, version INT DEFAULT 0,')
+  lines.push('  status TINYINT NOT NULL DEFAULT 1,')
   lines.push('  created_at DATETIME, updated_at DATETIME')
   lines.push(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
   lines.push('')
@@ -377,8 +385,15 @@ function round2(n) {
   return Math.round(Number(n) * 100) / 100
 }
 
+/* 作废的记录不计入任何统计、也不进导出 */
+function activeRecords(db) {
+  return db.records.filter((r) => r.status !== 0)
+}
+
 function pageResult(db, params) {
-  let rows = db.records.slice()
+  // 记录不删除只作废：默认只看正常的，需要时显式带上
+  const withVoided = params.includeVoided === true || params.includeVoided === 'true'
+  let rows = withVoided ? db.records.slice() : db.records.filter((r) => r.status !== 0)
   const keyword = (params.keyword || '').trim()
   if (keyword) {
     rows = rows.filter(
@@ -407,17 +422,88 @@ function pageResult(db, params) {
   return { records, total, pageNum, pageSize }
 }
 
+/**
+ * 条目区间统计：和纸质账本核对时，纸上写着“第 12 到第 25 条”，
+ * 所以按发生日期正序编号（同日按 id 正序），作废的不进编号。
+ */
+function rangeCheck(db, params) {
+  const keyword = (params.keyword || '').trim()
+  let rows = db.records.filter((r) => r.status !== 0)
+  if (keyword) {
+    rows = rows.filter(
+      (r) =>
+        (r.reason || '').includes(keyword) ||
+        (r.giftContent || '').includes(keyword) ||
+        (r.remark || '').includes(keyword) ||
+        contactName(db, r.contactId).includes(keyword) ||
+        contactAddress(db, r.contactId).includes(keyword)
+    )
+  }
+  if (params.direction) rows = rows.filter((r) => r.direction === params.direction)
+  if (params.contactId) rows = rows.filter((r) => Number(r.contactId) === Number(params.contactId))
+  if (params.startDate) rows = rows.filter((r) => r.recordDate >= params.startDate)
+  if (params.endDate) rows = rows.filter((r) => r.recordDate <= params.endDate)
+  rows.sort((a, b) => (a.recordDate === b.recordDate ? a.id - b.id : a.recordDate < b.recordDate ? -1 : 1))
+
+  const totalNo = rows.length
+  if (!totalNo) {
+    return { totalNo: 0, startNo: 1, endNo: 0, count: 0, inCount: 0, inSum: 0, outCount: 0, outSum: 0, unknownCount: 0, records: [] }
+  }
+  const rawFrom = Number(params.startNo || 1)
+  // 序号超过总数时退回最后一条，和正式接口一致
+  const from = Math.min(totalNo, Math.max(1, isNaN(rawFrom) ? 1 : rawFrom))
+  const rawTo = params.endNo === undefined || params.endNo === '' ? from + 19 : Number(params.endNo)
+  let to = Math.min(totalNo, isNaN(rawTo) ? totalNo : rawTo)
+  if (to < from) to = from
+
+  const slice = rows.slice(from - 1, to)
+  let inCount = 0
+  let outCount = 0
+  let unknown = 0
+  let inSum = 0
+  let outSum = 0
+  const records = slice.map((r) => {
+    const amount = r.amount == null ? null : Number(r.amount)
+    if (amount == null) unknown += 1
+    if (r.direction === '收到') {
+      inCount += 1
+      inSum = round2(inSum + (amount || 0))
+    } else if (r.direction === '送出') {
+      outCount += 1
+      outSum = round2(outSum + (amount || 0))
+    }
+    return {
+      ...r,
+      contactName: contactName(db, r.contactId),
+      contactAddress: contactAddress(db, r.contactId)
+    }
+  })
+  return {
+    totalNo,
+    startNo: from,
+    endNo: to,
+    count: records.length,
+    inCount,
+    inSum,
+    outCount,
+    outSum,
+    unknownCount: unknown,
+    records
+  }
+}
+
 function overview(db) {
   let totalIn = 0
   let totalOut = 0
   let unknown = 0
-  db.records.forEach((r) => {
+  const rows = activeRecords(db)
+  rows.forEach((r) => {
     if (r.amount == null) unknown += 1
     if (r.direction === '收到') totalIn += Number(r.amount || 0)
     else totalOut += Number(r.amount || 0)
   })
   return {
-    totalCount: db.records.length,
+    totalCount: rows.length,
     totalIn: round2(totalIn),
     totalOut: round2(totalOut),
     unknownAmountCount: unknown
@@ -430,7 +516,7 @@ function byContact(db, params) {
     .map((v) => Number(v.trim()))
     .filter((v) => v > 0)
   const map = new Map()
-  db.records.forEach((r) => {
+  activeRecords(db).forEach((r) => {
     const key = Number(r.contactId)
     if (ids.length && !ids.includes(key)) return
     if (!map.has(key)) {
@@ -472,7 +558,7 @@ function byContact(db, params) {
 
 function groupBy(db, field, params, emptyLabel) {
   const map = new Map()
-  db.records.forEach((r) => {
+  activeRecords(db).forEach((r) => {
     const raw = String(r[field] || '').trim()
     const name = raw || emptyLabel
     if (!map.has(name)) map.set(name, { name, count: 0, totalIn: 0, totalOut: 0 })
@@ -503,7 +589,7 @@ function groupBy(db, field, params, emptyLabel) {
 
 function byYear(db) {
   const map = new Map()
-  db.records.forEach((r) => {
+  activeRecords(db).forEach((r) => {
     const year = String(r.recordDate || '').slice(0, 4)
     if (!year) return
     if (!map.has(year)) map.set(year, { year, count: 0, totalIn: 0, totalOut: 0 })
@@ -517,7 +603,7 @@ function byYear(db) {
 
 function byMonth(db) {
   const map = new Map()
-  db.records.forEach((r) => {
+  activeRecords(db).forEach((r) => {
     const key = String(r.recordDate || '').slice(0, 7)
     if (!map.has(key)) map.set(key, { month: key, count: 0, totalIn: 0, totalOut: 0 })
     const item = map.get(key)
@@ -650,6 +736,7 @@ function handle(config) {
   }
 
   // 记录
+  if (url === '/records/range' && method === 'get') return ok(rangeCheck(db, params))
   if (url === '/records' && method === 'get') return ok(pageResult(db, params))
   if (url === '/records' && method === 'post') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
@@ -668,7 +755,9 @@ function handle(config) {
       amount: body.amount == null || body.amount === '' ? null : round2(body.amount),
       giftContent: body.giftContent || '',
       direction: body.direction || '收到',
-      remark: body.remark || ''
+      remark: body.remark || '',
+      // 记录不物理删除，一律带状态；作废只改这个字段
+      status: 1
     }
     db.records.unshift(row)
     addLog(db, 'RECORD_CREATE', describeRecord(db, row), { targetType: 'RECORD', targetId: id })
@@ -683,6 +772,7 @@ function handle(config) {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const idx = db.records.findIndex((x) => x.id === Number(body.id))
     if (idx < 0) return fail(404, '记录不存在')
+    if (db.records[idx].status === 0) return fail(400, '这条记录已作废，恢复后才能修改')
     db.records[idx] = {
       ...db.records[idx],
       ...body,
@@ -693,17 +783,28 @@ function handle(config) {
     saveDb(db)
     return ok(db.records[idx])
   }
-  if (/^\/records\/\d+$/.test(url) && method === 'delete') {
+  // 记录不删除只作废：DELETE 下线，改成切状态；日志里引用的那一笔不能凭空消失
+  if (/^\/records\/\d+\/status$/.test(url) && method === 'put') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const id = Number(url.split('/')[2])
-    const gone = db.records.find((x) => x.id === id)
-    db.records = db.records.filter((x) => x.id !== id)
-    addLog(db, 'RECORD_DELETE', gone ? describeRecord(db, gone) : `往来记录 #${id}`, { targetType: 'RECORD', targetId: id })
+    const status = Number(params.status)
+    if (status !== 0 && status !== 1) return fail(400, '状态值不合法')
+    const row = db.records.find((x) => x.id === id)
+    if (!row) return fail(404, '记录不存在')
+    if (row.status === status) return ok(null)
+    row.status = status
+    addLog(
+      db,
+      status === 0 ? 'RECORD_VOID' : 'RECORD_RESTORE',
+      (status === 0 ? '作废往来：' : '恢复往来：') + describeRecord(db, row),
+      { targetType: 'RECORD', targetId: id }
+    )
     saveDb(db)
     return ok(null)
   }
   if (url === '/records/export' && method === 'get') {
-    const all = pageResult(db, { ...params, pageNum: 1, pageSize: 100000 })
+    // 作废的账不进导出文件
+    const all = pageResult(db, { ...params, pageNum: 1, pageSize: 100000, includeVoided: false })
     const header = ['日期', '往来对象', '对象地址', '方向', '事由', '类型', '金额', '明细', '备注']
     const rows = all.records.map((r) => [
       r.recordDate,

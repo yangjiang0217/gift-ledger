@@ -2,6 +2,7 @@ package com.giftledger.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.giftledger.common.Result;
+import com.giftledger.dto.RangeCheckVO;
 import com.giftledger.dto.RecordQuery;
 import com.giftledger.dto.RecordSaveRequest;
 import com.giftledger.entity.GiftRecord;
@@ -21,6 +22,16 @@ public class RecordController {
         return Result.ok(recordService.page(query));
     }
 
+    /**
+     * 条目区间统计：按“第几条到第几条”汇总，用于和纸质账本核对
+     */
+    @GetMapping("/range")
+    public Result<RangeCheckVO> range(RecordQuery query,
+                                      @RequestParam(required = false) Integer startNo,
+                                      @RequestParam(required = false) Integer endNo) {
+        return Result.ok(recordService.rangeCheck(query, startNo, endNo));
+    }
+
     @PostMapping
     public Result<Long> create(@RequestBody RecordSaveRequest request) {
         return Result.ok(recordService.create(request));
@@ -32,9 +43,10 @@ public class RecordController {
         return Result.ok();
     }
 
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        recordService.delete(id);
+    /** 记录不删除，只作废/恢复：DELETE 接口已下线 */
+    @PutMapping("/{id}/status")
+    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
+        recordService.changeStatus(id, status);
         return Result.ok();
     }
 }

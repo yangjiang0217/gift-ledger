@@ -48,6 +48,9 @@ public class GiftRecord {
     /** 录入人用户ID */
     private Long creatorId;
 
+    /** 状态：1 正常 / 0 已作废。记录不物理删除，作废后不计入统计与导出，可恢复 */
+    private Integer status;
+
     /** 乐观锁版本号 */
     @Version
     private Integer version;

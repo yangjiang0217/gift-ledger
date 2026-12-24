@@ -10,6 +10,7 @@
         </p>
       </div>
       <div class="head-ops">
+        <el-button @click="rangeVisible = true">区间核对</el-button>
         <el-button @click="onExport">导出 Excel</el-button>
       </div>
     </div>
@@ -45,6 +46,10 @@
           />
         </el-select>
       </div>
+      <label class="show-void">
+        <el-switch v-model="query.includeVoided" size="small" @change="onVoidedChange" />
+        <span>显示已作废</span>
+      </label>
       <el-button text class="reset" @click="resetQuery">重置</el-button>
     </div>
     </div>
@@ -56,6 +61,7 @@
         :data="list"
         row-key="id"
         class="record-table desk-table"
+        :row-class-name="rowClass"
       >
         <el-table-column prop="recordDate" label="日期" width="108">
           <template #default="{ row }">
@@ -68,7 +74,10 @@
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
               <span class="who">
-                {{ row.contactName || '未指定' }}
+                <span class="nm-row">
+                  <span class="nm">{{ row.contactName || '未指定' }}</span>
+                  <em v-if="row.status === 0" class="void-badge">已作废</em>
+                </span>
                 <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
               </span>
             </span>
@@ -118,20 +127,38 @@
 
         <el-table-column v-if="writable" label="操作" width="116" align="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+            <el-button
+              v-if="row.status === 0"
+              link
+              type="success"
+              @click="onToggleStatus(row, 1)"
+            >
+              恢复
+            </el-button>
+            <template v-else>
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="onToggleStatus(row, 0)">作废</el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
 
       <!-- 窄屏列表：表格列太多，手机上改用两行卡片 -->
       <div v-if="list.length" class="m-list">
-        <article v-for="row in list" :key="'m' + row.id" class="m-item">
+        <article
+          v-for="row in list"
+          :key="'m' + row.id"
+          class="m-item"
+          :class="{ voided: row.status === 0 }"
+        >
           <div class="m-top">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
               <span class="who">
-                {{ row.contactName || '未指定' }}
+                <span class="nm-row">
+                  <span class="nm">{{ row.contactName || '未指定' }}</span>
+                  <em v-if="row.status === 0" class="void-badge">已作废</em>
+                </span>
                 <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
               </span>
             </span>
@@ -151,8 +178,19 @@
             {{ [row.giftContent, row.remark].filter(Boolean).join(' · ') }}
           </div>
           <div v-if="writable" class="m-ops">
-            <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
+            <el-button
+              v-if="row.status === 0"
+              link
+              type="success"
+              size="small"
+              @click="onToggleStatus(row, 1)"
+            >
+              恢复
+            </el-button>
+            <template v-else>
+              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" size="small" @click="onToggleStatus(row, 0)">作废</el-button>
+            </template>
           </div>
         </article>
       </div>
@@ -181,6 +219,12 @@
       :default-contact-id="query.contactId"
       @saved="onSaved"
     />
+
+    <!-- 拿纸本核对：按当前筛选条件编号，看“第几条到第几条”的小计 -->
+    <RecordRangeCheck
+      v-model="rangeVisible"
+      :filter="{ keyword: query.keyword, direction: query.direction, contactId: query.contactId }"
+    />
   </div>
 </template>
 
@@ -189,11 +233,12 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import { pageRecords, deleteRecord } from '../api/record'
+import { pageRecords, changeRecordStatus } from '../api/record'
 import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 /* 记账弹窗抽成公共组件：记录页用，手机中间按钮也用它，随时能记 */
 import RecordDialog from '../components/RecordDialog.vue'
+import RecordRangeCheck from '../components/RecordRangeCheck.vue'
 
 const route = useRoute()
 const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -203,8 +248,17 @@ const list = ref([])
 const contacts = ref([])
 const loading = ref(false)
 const total = ref(0)
-const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', direction: '', contactId: null })
+const query = reactive({
+  pageNum: 1,
+  pageSize: 20,
+  keyword: '',
+  direction: '',
+  contactId: null,
+  // 记录不删除只作废，默认只看正常的
+  includeVoided: false
+})
 const dialogVisible = ref(false)
+const rangeVisible = ref(false)
 const editing = ref(null)
 
 /* 同名对象靠地址区分，下拉里把地址一起显示 */
@@ -267,6 +321,7 @@ function resetQuery() {
   query.keyword = ''
   query.direction = ''
   query.contactId = null
+  query.includeVoided = false
   query.pageNum = 1
 }
 
@@ -281,16 +336,31 @@ function onSaved() {
   load()
 }
 
-async function onDelete(row) {
+/* 作废的行整行弱化，一眼能看出是废掉的账 */
+function rowClass({ row }) {
+  return row.status === 0 ? 'row-voided' : ''
+}
+
+/* 列表由 query 的 deep watch 自动刷新，这里只把页码拨回第一页，避免重复请求 */
+function onVoidedChange() {
+  query.pageNum = 1
+}
+
+/* 记录不物理删除：日志里引用了这一笔的对象、事由与金额，删掉就悬空；作废后从统计与导出里去掉，可恢复 */
+async function onToggleStatus(row, status) {
   const who = row.contactAddress ? `${row.contactName || '未指定对象'}（${row.contactAddress}）` : row.contactName || '未指定对象'
+  const off = status === 0
   await ElMessageBox.confirm(
-    `确定删除「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」这条记录吗？删除后不可恢复。`,
-    '删除记录',
-    { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
+    off
+      ? `确定作废「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」这条记录吗？作废后不计入统计、也不会导出，记录本身仍留着，随时可以恢复。`
+      : `确定恢复「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」吗？恢复后重新计入统计与导出。`,
+    off ? '作废记录' : '恢复记录',
+    { type: 'warning', confirmButtonText: off ? '确定作废' : '确定恢复', cancelButtonText: '取消' }
   )
-  await deleteRecord(row.id)
-  ElMessage.success('已删除')
+  await changeRecordStatus(row.id, status)
+  ElMessage.success(off ? '已作废' : '已恢复')
   load()
+  window.dispatchEvent(new Event('gift:records-changed'))
 }
 
 async function onExport() {
@@ -395,6 +465,7 @@ onUnmounted(() => {
 }
 
 .avatar-sm {
+  position: relative;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -413,6 +484,19 @@ onUnmounted(() => {
   flex-direction: column;
   min-width: 0;
   line-height: 1.3;
+}
+
+.who .nm-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.who .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .who .addr {
@@ -656,6 +740,7 @@ onUnmounted(() => {
     font-size: 13px;
   }
   .filters {
+    flex-wrap: wrap;
     gap: 8px;
     padding: 12px;
   }
@@ -677,8 +762,13 @@ onUnmounted(() => {
     width: auto;
     min-width: 0;
   }
-  .reset {
+  /* 手机上“显示已作废”单独占一行靠右，别和两个下拉挤成一排 */
+  .show-void {
     order: 3;
+    margin-left: auto;
+  }
+  .reset {
+    order: 4;
     flex: none;
     margin: 0;
     padding: 0 2px;
@@ -716,5 +806,54 @@ onUnmounted(() => {
   .total-hint {
     text-align: center;
   }
+}
+
+/* 作废记录：整行灰下去 + 角标，和“已停用对象”一套观感 */
+.show-void {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted, #7b8494);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.void-badge {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #6b7280;
+  background: #e9ecf2;
+}
+
+.m-item.voided {
+  opacity: 0.62;
+}
+
+.m-item.voided .amount {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+:deep(.row-voided) {
+  color: var(--muted, #7b8494);
+}
+
+:deep(.row-voided) td {
+  background: #f8f9fb;
+}
+
+:deep(.row-voided) .amount {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 0.7;
+}
+
+:deep(.row-voided) .avatar-sm,
+:deep(.row-voided) .who {
+  opacity: 0.7;
 }
 </style>

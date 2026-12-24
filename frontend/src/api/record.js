@@ -3,4 +3,9 @@ import request from './request'
 export const pageRecords = (params) => request.get('/records', { params })
 export const createRecord = (data) => request.post('/records', data)
 export const updateRecord = (data) => request.put('/records', data)
-export const deleteRecord = (id) => request.delete(`/records/${id}`)
+/* 条目区间统计：按“第几条到第几条”汇总，和纸质账本对照用 */
+export const recordRange = (params) => request.get('/records/range', { params })
+
+/* 记录不删除，只作废/恢复：status 0 作废、1 恢复 */
+export const changeRecordStatus = (id, status) =>
+  request.put(`/records/${id}/status`, null, { params: { status } })

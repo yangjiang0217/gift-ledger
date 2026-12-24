@@ -35,6 +35,8 @@ public class OpLogService {
     public static final String RECORD_CREATE = "RECORD_CREATE";
     public static final String RECORD_UPDATE = "RECORD_UPDATE";
     public static final String RECORD_DELETE = "RECORD_DELETE";
+    public static final String RECORD_VOID = "RECORD_VOID";
+    public static final String RECORD_RESTORE = "RECORD_RESTORE";
     public static final String RECORD_EXPORT = "RECORD_EXPORT";
     public static final String CONTACT_CREATE = "CONTACT_CREATE";
     public static final String CONTACT_UPDATE = "CONTACT_UPDATE";

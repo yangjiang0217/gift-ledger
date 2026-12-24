@@ -16,6 +16,9 @@ public class RecordQuery {
     private String reason;
     private String keyword;
 
+    /** 是否连已作废的一起查，默认不查 */
+    private Boolean includeVoided = false;
+
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate startDate;
 

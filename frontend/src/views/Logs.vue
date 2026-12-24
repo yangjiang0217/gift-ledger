@@ -98,7 +98,10 @@ const actionOptions = [
   { value: 'AUTH_LOGIN_FAIL', label: '登录失败' },
   { value: 'RECORD_CREATE', label: '新增往来' },
   { value: 'RECORD_UPDATE', label: '修改往来' },
-  { value: 'RECORD_DELETE', label: '删除往来' },
+  { value: 'RECORD_VOID', label: '作废往来' },
+  { value: 'RECORD_RESTORE', label: '恢复往来' },
+  /* 保留：旧库里可能还有删除留下的历史日志 */
+  { value: 'RECORD_DELETE', label: '删除往来（旧）' },
   { value: 'RECORD_EXPORT', label: '导出往来' },
   { value: 'CONTACT_CREATE', label: '新增对象' },
   { value: 'CONTACT_UPDATE', label: '修改对象' },

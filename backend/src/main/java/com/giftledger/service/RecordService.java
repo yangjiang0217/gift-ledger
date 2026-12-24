@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.giftledger.common.BizException;
 import com.giftledger.dto.RecordExportVO;
 import com.giftledger.dto.RecordQuery;
+import com.giftledger.dto.RangeCheckVO;
 import com.giftledger.dto.RecordSaveRequest;
 import com.giftledger.entity.Contact;
 import com.giftledger.entity.GiftRecord;
@@ -30,6 +31,10 @@ public class RecordService {
 
     public Page<GiftRecord> page(RecordQuery query) {
         LambdaQueryWrapper<GiftRecord> qw = buildWrapper(query);
+        // 已作废的默认不出现，需要时显式带上
+        if (query.getIncludeVoided() == null || !query.getIncludeVoided()) {
+            qw.eq(GiftRecord::getStatus, 1);
+        }
         qw.orderByDesc(GiftRecord::getRecordDate).orderByDesc(GiftRecord::getId);
 
         Page<GiftRecord> page = recordMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), qw);
@@ -51,6 +56,7 @@ public class RecordService {
         BeanUtils.copyProperties(request, record);
         record.setId(null);
         record.setCreatorId(user.getUserId());
+        record.setStatus(1);
         record.setVersion(0);
         recordMapper.insert(record);
         opLogService.record(OpLogService.RECORD_CREATE, "RECORD", record.getId(), describe(record));
@@ -66,6 +72,9 @@ public class RecordService {
         if (exist == null) {
             throw new BizException("记录不存在");
         }
+        if (exist.getStatus() != null && exist.getStatus() == 0) {
+            throw new BizException("这条记录已作废，恢复后才能修改");
+        }
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
         // 乐观锁由 MyBatis-Plus 按 version 校验
@@ -76,18 +85,98 @@ public class RecordService {
         opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(), describe(record));
     }
 
-    public void delete(Long id) {
+    /**
+     * 记录也不物理删除：日志里引用了这一笔的对象、事由与金额，删掉就悬空。
+     * 作废后不计入统计与导出，列表里默认看不到，随时可以恢复。
+     */
+    public void changeStatus(Long id, Integer status) {
         PermissionGuard.requireWritable();
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BizException("状态值不合法");
+        }
         GiftRecord exist = recordMapper.selectById(id);
         if (exist == null) {
             throw new BizException("记录不存在");
         }
-        recordMapper.deleteById(id);
-        opLogService.record(OpLogService.RECORD_DELETE, "RECORD", id, describe(exist));
+        if (exist.getStatus() != null && exist.getStatus().equals(status)) {
+            return;
+        }
+        exist.setStatus(status);
+        recordMapper.updateById(exist);
+        opLogService.record(status == 0 ? OpLogService.RECORD_VOID : OpLogService.RECORD_RESTORE,
+                "RECORD", exist.getId(),
+                (status == 0 ? "作废往来：" : "恢复往来：") + describe(exist));
+    }
+
+    /**
+     * 条目区间统计：拿着纸本核对时，纸上是“这一页第 12 到第 25 条”，
+     * 所以这里按发生日期正序编号（同日按 id 正序），取第 startNo 到 endNo 条汇总。
+     */
+    public RangeCheckVO rangeCheck(RecordQuery query, Integer startNo, Integer endNo) {
+        LambdaQueryWrapper<GiftRecord> qw = buildWrapper(query);
+        // 作废的账不进核对，纸本上也不会记废账
+        qw.eq(GiftRecord::getStatus, 1);
+        qw.orderByAsc(GiftRecord::getRecordDate).orderByAsc(GiftRecord::getId);
+        List<GiftRecord> all = recordMapper.selectList(qw);
+
+        RangeCheckVO vo = new RangeCheckVO();
+        vo.setTotalNo((long) all.size());
+        if (all.isEmpty()) {
+            vo.setStartNo(1);
+            vo.setEndNo(0);
+            vo.setCount(0);
+            vo.setInCount(0);
+            vo.setOutCount(0);
+            vo.setUnknownCount(0);
+            return vo;
+        }
+
+        // 把起止裁剪到 1..size，用户填 0 或超出上限都不会报错
+        int from = startNo == null ? 1 : Math.max(1, startNo);
+        // 序号超过总数时退回最后一条，避免 subList 越界
+        from = Math.min(from, all.size());
+        int to = endNo == null ? Math.min(all.size(), from + 19) : Math.min(all.size(), endNo);
+        if (to < from) {
+            to = from;
+        }
+        vo.setStartNo(from);
+        vo.setEndNo(to);
+
+        List<GiftRecord> slice = new ArrayList<>(all.subList(from - 1, to));
+        fillContactNames(slice);
+        vo.setRecords(slice);
+
+        int inCount = 0;
+        int outCount = 0;
+        int unknown = 0;
+        BigDecimal inSum = BigDecimal.ZERO;
+        BigDecimal outSum = BigDecimal.ZERO;
+        for (GiftRecord r : slice) {
+            BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
+            if (r.getAmount() == null) {
+                unknown++;
+            }
+            if ("收到".equals(r.getDirection())) {
+                inCount++;
+                inSum = inSum.add(amount);
+            } else if ("送出".equals(r.getDirection())) {
+                outCount++;
+                outSum = outSum.add(amount);
+            }
+        }
+        vo.setCount(slice.size());
+        vo.setInCount(inCount);
+        vo.setInSum(inSum);
+        vo.setOutCount(outCount);
+        vo.setOutSum(outSum);
+        vo.setUnknownCount(unknown);
+        return vo;
     }
 
     public List<RecordExportVO> exportList(RecordQuery query) {
         LambdaQueryWrapper<GiftRecord> qw = buildWrapper(query);
+        // 作废的账不进导出文件，免得导出去又被人当真
+        qw.eq(GiftRecord::getStatus, 1);
         qw.orderByAsc(GiftRecord::getRecordDate);
         List<GiftRecord> records = recordMapper.selectList(qw);
         fillContactNames(records);

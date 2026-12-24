@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS gift_record (
   direction     VARCHAR(10) NOT NULL COMMENT '方向：收到、送出',
   remark        VARCHAR(500) COMMENT '备注',
   creator_id    BIGINT NOT NULL COMMENT '录入人用户ID',
+  status        TINYINT NOT NULL DEFAULT 1
+                COMMENT '状态：1 正常 / 0 已作废。记录不删除，作废后不计入统计与导出，可恢复',
   version       INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号，防止多人同时修改覆盖',
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '记录录入时间',
   updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录更新时间',
