@@ -6,7 +6,9 @@ import com.giftledger.dto.LoginRequest;
 import com.giftledger.dto.LoginResponse;
 import com.giftledger.entity.SysUser;
 import com.giftledger.mapper.SysUserMapper;
+import com.giftledger.security.CurrentUser;
 import com.giftledger.security.JwtUtil;
+import com.giftledger.security.UserContext;
 import com.giftledger.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,6 +45,29 @@ public class AuthServiceImpl implements AuthService {
         resp.setUsername(user.getUsername());
         resp.setRealName(user.getRealName());
         resp.setRole(user.getRole());
+        resp.setAvatar(user.getAvatar());
+        return resp;
+    }
+
+    @Override
+    public LoginResponse profile() {
+        CurrentUser cur = UserContext.get();
+        if (cur == null || cur.getUserId() == null) {
+            throw new BizException(401, "未登录或登录已过期");
+        }
+        SysUser user = sysUserMapper.selectById(cur.getUserId());
+        if (user == null) {
+            throw new BizException(401, "账号不存在");
+        }
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BizException(403, "账号已停用，请联系管理员");
+        }
+        LoginResponse resp = new LoginResponse();
+        resp.setUserId(user.getId());
+        resp.setUsername(user.getUsername());
+        resp.setRealName(user.getRealName());
+        resp.setRole(user.getRole());
+        resp.setAvatar(user.getAvatar());
         return resp;
     }
 }

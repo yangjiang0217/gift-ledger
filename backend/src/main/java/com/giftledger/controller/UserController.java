@@ -1,6 +1,8 @@
 package com.giftledger.controller;
 
 import com.giftledger.common.Result;
+import com.giftledger.dto.ChangePasswordRequest;
+import com.giftledger.dto.ProfileUpdateRequest;
 import com.giftledger.dto.UserSaveRequest;
 import com.giftledger.entity.SysUser;
 import com.giftledger.service.SysUserService;
@@ -31,6 +33,19 @@ public class UserController {
     @PutMapping
     public Result<Void> update(@Valid @RequestBody UserSaveRequest req) {
         sysUserService.update(req);
+        return Result.ok();
+    }
+
+    /** 自己改个人信息（姓名、头像），任何登录用户都能改自己的 */
+    @PutMapping("/me/profile")
+    public Result<SysUser> updateProfile(@Valid @RequestBody ProfileUpdateRequest req) {
+        return Result.ok(sysUserService.updateProfile(req));
+    }
+
+    /** 自己改密码，需要原密码 */
+    @PutMapping("/me/password")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        sysUserService.changeOwnPassword(req);
         return Result.ok();
     }
 

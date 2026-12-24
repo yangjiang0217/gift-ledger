@@ -32,6 +32,9 @@ public class SysUser {
     /** 状态：1 启用 / 0 停用。用户只停用不删除，停用后不能登录 */
     private Integer status;
 
+    /** 头像：预置头像标识（如 g1）或自定义图片的 dataURL，空表示用姓名首字 */
+    private String avatar;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

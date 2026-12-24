@@ -12,10 +12,10 @@ const DB_KEY = 'gift_ledger_demo_db_v6'
 
 // 初始账号：演示时小姨先处于停用状态，方便看停用后的样子
 const DEFAULT_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin', status: 1 },
-  { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal', status: 1 },
+  { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin', status: 1, avatar: 'g1' },
+  { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal', status: 1, avatar: 'g3' },
   // 小姨这个账号先停用，进来就能看到停用状态长什么样
-  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 0 }
+  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 0, avatar: 'g6' }
 ]
 
 function seedDb() {
@@ -51,7 +51,20 @@ function loadDb() {
     const raw = localStorage.getItem(DB_KEY)
     if (raw) {
       const db = JSON.parse(raw)
-      if (db && Array.isArray(db.contacts) && Array.isArray(db.records)) return db
+      if (db && Array.isArray(db.contacts) && Array.isArray(db.records)) {
+        // 老版本的库里没有头像字段，按账号补一次，不重置已有数据
+        if (Array.isArray(db.users)) {
+          let dirty = false
+          db.users.forEach((u) => {
+            if (u.avatar === undefined) {
+              u.avatar = u.id === 1 ? 'g1' : u.id === 2 ? 'g3' : u.id === 3 ? 'g6' : ''
+              dirty = true
+            }
+          })
+          if (dirty) localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        return db
+      }
     }
   } catch (e) {
     // 解析失败则重置为初始数据
@@ -509,12 +522,16 @@ function handle(config) {
       userId: u.id,
       username: u.username,
       realName: u.realName,
-      role: u.role
+      role: u.role,
+      avatar: u.avatar || ''
     })
   }
   if (url === '/auth/me' && method === 'get') {
     if (!user) return fail(401, '未登录或登录已过期')
-    return ok(user)
+    const me = db.users.find((x) => x.id === user.userId)
+    if (!me) return fail(401, '账号不存在')
+    if (me.status === 0) return fail(403, '账号已停用，请联系管理员')
+    return ok({ userId: me.id, username: me.username, realName: me.realName, role: me.role, avatar: me.avatar || '' })
   }
 
   // 记录
@@ -693,10 +710,39 @@ function handle(config) {
     if (body.password) u.password = body.password
     return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role })
   }
+  // 自己改个人信息：姓名与头像，只影响自己
+  if (url === '/users/me/profile' && method === 'put') {
+    if (!user || !user.userId) return fail(401, '未登录或登录已过期')
+    const u = db.users.find((x) => x.id === user.userId)
+    if (!u) return fail(404, '用户不存在')
+    if (!body.realName) return fail(400, '姓名不能为空')
+    u.realName = String(body.realName).trim()
+    u.avatar = body.avatar || null
+    saveDb(db)
+    // 演示模式下当前登录人就是自己，顺手把本地登录态也更新掉
+    const cur = JSON.parse(localStorage.getItem('user') || '{}')
+    localStorage.setItem('user', JSON.stringify({ ...cur, realName: u.realName, avatar: u.avatar || '' }))
+    return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role, status: u.status, avatar: u.avatar || '' })
+  }
+
+  // 自己改密码：必须验原密码
+  if (url === '/users/me/password' && method === 'put') {
+    if (!user || !user.userId) return fail(401, '未登录或登录已过期')
+    const u = db.users.find((x) => x.id === user.userId)
+    if (!u) return fail(404, '用户不存在')
+    if (u.password !== body.oldPassword) return fail(400, '原密码不对')
+    if (!body.newPassword || body.newPassword.length < 6) return fail(400, '新密码至少 6 位')
+    if (body.newPassword === body.oldPassword) return fail(400, '新密码不能和原密码一样')
+    u.password = body.newPassword
+    saveDb(db)
+    return ok(null)
+  }
+
   // 管理员重置密码：系统随机生成 12 位，大小写加数字
   if (/^\/users\/\d+\/reset-password$/.test(url) && method === 'post') {
     if (!isAdmin) return fail(403, '无权执行该操作')
     const id = Number(url.split('/')[2])
+    if (id === user.userId) return fail(400, '改自己的密码请用「修改密码」，需要先填原密码')
     const u = db.users.find((x) => x.id === id)
     if (!u) return fail(404, '用户不存在')
     const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'

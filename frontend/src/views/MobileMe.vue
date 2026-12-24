@@ -1,7 +1,17 @@
 <template>
   <div class="me">
     <section class="profile">
-      <span class="big-avatar">{{ initial }}</span>
+      <button type="button" class="avatar-btn" aria-label="换头像" @click="openAvatar">
+        <span class="big-avatar" :class="avatarIsImage ? '' : currentPreset">
+          <img v-if="avatarIsImage" :src="currentAvatar" alt="" />
+          <template v-else>{{ initial }}</template>
+        </span>
+        <span class="avatar-edit">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 20h4l10-10-4-4L4 16v4z" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </button>
       <div class="who">
         <h2>{{ user.realName || user.username }}</h2>
         <p>
@@ -9,6 +19,35 @@
           <span class="account num">{{ user.username }}</span>
         </p>
       </div>
+    </section>
+
+    <section class="group">
+      <button type="button" class="cell" @click="openName">
+        <span class="cell-main">
+          <span class="cell-title">我的姓名</span>
+          <span class="cell-desc">账本里显示的称呼</span>
+        </span>
+        <span class="cell-extra">
+          {{ user.realName || '未填写' }}
+          <span class="arrow">›</span>
+        </span>
+      </button>
+
+      <button type="button" class="cell" @click="openAvatar">
+        <span class="cell-main">
+          <span class="cell-title">我的头像</span>
+          <span class="cell-desc">选个颜色，或者传一张自己的照片</span>
+        </span>
+        <span class="cell-extra arrow">›</span>
+      </button>
+
+      <button type="button" class="cell" @click="openPwd">
+        <span class="cell-main">
+          <span class="cell-title">登录密码</span>
+          <span class="cell-desc">自己改，需要先填一次原密码</span>
+        </span>
+        <span class="cell-extra arrow">›</span>
+      </button>
     </section>
 
     <section v-if="isAdmin" class="group">
@@ -52,22 +91,229 @@
     <button type="button" class="logout" @click="onLogout">退出登录</button>
 
     <p class="foot">人情账本 · 家里自己用的小账本</p>
+
+    <!-- 换头像 -->
+    <el-dialog v-model="avatarVisible" title="换头像" class="me-dialog" width="400px">
+      <p class="dlg-lead">挑个颜色，或者传一张自己的照片。照片会压到 192×192 存在账本里，备份时一起带走。</p>
+      <div class="avatar-grid">
+        <button
+          v-for="g in presets"
+          :key="g"
+          type="button"
+          class="pick"
+          :class="[g, { on: draftAvatar === g }]"
+          @click="draftAvatar = g"
+        >
+          {{ initial }}
+        </button>
+      </div>
+      <div class="upload-row">
+        <button type="button" class="upload-btn" @click="fileInput?.click()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M12 16V4m0 0L8 8m4-4l4 4M5 20h14" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          上传照片
+        </button>
+        <button v-if="draftAvatar" type="button" class="ghost-btn" @click="draftAvatar = ''">
+          用姓名首字
+        </button>
+      </div>
+      <input ref="fileInput" type="file" accept="image/*" hidden @change="onPickFile" />
+      <div class="preview">
+        <span class="preview-label">效果</span>
+        <span class="big-avatar sm" :class="draftIsImage ? '' : draftPresetClass">
+          <img v-if="draftIsImage" :src="draftAvatar" alt="" />
+          <template v-else>{{ initial }}</template>
+        </span>
+      </div>
+      <template #footer>
+        <el-button @click="avatarVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveAvatar">保存头像</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 改姓名 -->
+    <el-dialog v-model="nameVisible" title="改姓名" class="me-dialog" width="380px">
+      <el-input v-model="draftName" maxlength="20" show-word-limit placeholder="如：爸爸" />
+      <p class="dlg-note">这个名字只在账本里显示，用来区分谁记的账。</p>
+      <template #footer>
+        <el-button @click="nameVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveName">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 改密码 -->
+    <el-dialog v-model="pwdVisible" title="改密码" class="me-dialog" width="380px">
+      <el-form label-position="top">
+        <el-form-item label="原密码">
+          <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="现在用的密码" />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位" />
+        </el-form-item>
+        <el-form-item label="再输一次">
+          <el-input v-model="pwdForm.confirm" type="password" show-password placeholder="和新密码保持一致" />
+        </el-form-item>
+      </el-form>
+      <p class="dlg-note">改完还能接着用，下次登录请用新密码。忘了密码只能找管理员重置。</p>
+      <template #footer>
+        <el-button @click="pwdVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="savePwd">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useBackup } from '../composables/useBackup'
+import { updateProfile, changeMyPassword } from '../api/user'
 
 const router = useRouter()
 const { backuping, backupNow } = useBackup()
 
-const user = JSON.parse(localStorage.getItem('user') || '{}')
-const role = user.role || ''
-const isAdmin = computed(() => role === 'admin')
-const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role] || role))
-const initial = computed(() => (user.realName || user.username || '?').slice(0, 1))
+const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
+const role = computed(() => user.value.role || '')
+const isAdmin = computed(() => role.value === 'admin')
+const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
+const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
+
+const presets = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']
+const currentAvatar = computed(() => user.value.avatar || '')
+const avatarIsImage = computed(() => currentAvatar.value.startsWith('data:image/'))
+
+const saving = ref(false)
+const avatarVisible = ref(false)
+const nameVisible = ref(false)
+const pwdVisible = ref(false)
+const draftAvatar = ref('')
+const draftName = ref('')
+const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
+const fileInput = ref(null)
+
+const draftIsImage = computed(() => draftAvatar.value.startsWith('data:image/'))
+const presetSet = new Set(presets)
+/* 只有预置标识才当 class 用，dataURL 太长了不能进 class */
+const currentPreset = computed(() => (presetSet.has(currentAvatar.value) ? currentAvatar.value : ''))
+const draftPresetClass = computed(() => (presetSet.has(draftAvatar.value) ? draftAvatar.value : ''))
+
+function openAvatar() {
+  draftAvatar.value = currentAvatar.value || presets[0]
+  avatarVisible.value = true
+}
+
+function openName() {
+  draftName.value = user.value.realName || ''
+  nameVisible.value = true
+}
+
+function openPwd() {
+  Object.assign(pwdForm, { oldPassword: '', newPassword: '', confirm: '' })
+  pwdVisible.value = true
+}
+
+/* 照片压成 192×192 的 jpeg，存进账本也就十几 KB */
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const size = 192
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
+      const side = Math.min(img.width, img.height)
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('图片读不出来'))
+    }
+    img.src = url
+  })
+}
+
+async function onPickFile(e) {
+  const file = e.target.files && e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选一张图片')
+    return
+  }
+  try {
+    draftAvatar.value = await compressImage(file)
+  } catch (err) {
+    ElMessage.error('这张图片读不出来，换一张试试')
+  }
+}
+
+function applyProfile(res) {
+  user.value = { ...user.value, realName: res.realName, avatar: res.avatar || '' }
+  localStorage.setItem('user', JSON.stringify(user.value))
+  // 顶栏头像与名字跟着变
+  window.dispatchEvent(new Event('gift:profile-changed'))
+}
+
+async function saveAvatar() {
+  saving.value = true
+  try {
+    const res = await updateProfile({
+      realName: user.value.realName || user.value.username,
+      avatar: draftAvatar.value
+    })
+    applyProfile(res)
+    avatarVisible.value = false
+    ElMessage.success('头像已更新')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveName() {
+  const name = draftName.value.trim()
+  if (!name) {
+    ElMessage.warning('姓名不能为空')
+    return
+  }
+  saving.value = true
+  try {
+    const res = await updateProfile({ realName: name, avatar: currentAvatar.value })
+    applyProfile(res)
+    nameVisible.value = false
+    ElMessage.success('已保存')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function savePwd() {
+  if (!pwdForm.oldPassword) {
+    ElMessage.warning('请填原密码')
+    return
+  }
+  if (!pwdForm.newPassword || pwdForm.newPassword.length < 6) {
+    ElMessage.warning('新密码至少 6 位')
+    return
+  }
+  if (pwdForm.newPassword !== pwdForm.confirm) {
+    ElMessage.warning('两次输入的新密码不一样')
+    return
+  }
+  saving.value = true
+  try {
+    await changeMyPassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
+    pwdVisible.value = false
+    ElMessage.success('密码已修改，下次登录用新密码')
+  } finally {
+    saving.value = false
+  }
+}
 
 function onLogout() {
   localStorage.removeItem('token')
@@ -96,6 +342,15 @@ function onLogout() {
   box-shadow: var(--shadow-1);
 }
 
+.avatar-btn {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
 .big-avatar {
   width: 54px;
   height: 54px;
@@ -103,10 +358,47 @@ function onLogout() {
   border-radius: 50%;
   display: grid;
   place-items: center;
+  overflow: hidden;
   background: linear-gradient(160deg, #eef5f2, #e0ebe6);
   color: var(--brand);
   font-size: 22px;
   font-weight: 700;
+}
+
+.big-avatar.sm {
+  width: 52px;
+  height: 52px;
+  font-size: 21px;
+}
+
+.big-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.big-avatar.g1 { background: linear-gradient(135deg, #7b5cff, #2ee6c8); color: #fff; }
+.big-avatar.g2 { background: linear-gradient(135deg, #ff6b9d, #ffa45c); color: #fff; }
+.big-avatar.g3 { background: linear-gradient(135deg, #4a8cff, #7bd6ff); color: #fff; }
+.big-avatar.g4 { background: linear-gradient(135deg, #ffb03a, #ff6b6b); color: #fff; }
+.big-avatar.g5 { background: linear-gradient(135deg, #35c76a, #a8e063); color: #fff; }
+.big-avatar.g6 { background: linear-gradient(135deg, #9b5de5, #f15bb5); color: #fff; }
+.big-avatar.g7 { background: linear-gradient(135deg, #00b8d9, #5b8def); color: #fff; }
+.big-avatar.g8 { background: linear-gradient(135deg, #6c5ce7, #ff9ff3); color: #fff; }
+
+.avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--grad-brand);
+  color: #fff;
+  border: 2px solid #fff;
 }
 
 .who h2 {
@@ -214,12 +506,13 @@ function onLogout() {
   margin-left: auto;
   display: flex;
   align-items: center;
+  gap: 4px;
   color: var(--ink-3);
   font-size: 13px;
   flex: none;
 }
 
-.cell-extra.arrow {
+.cell-extra .arrow {
   font-size: 20px;
   line-height: 1;
 }
@@ -253,6 +546,101 @@ function onLogout() {
   color: var(--ink-3);
 }
 
+/* 弹窗内 */
+.dlg-lead {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+
+.dlg-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.7;
+}
+
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.pick {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out);
+}
+
+.pick.on {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--brand);
+}
+
+.pick.g1 { background: linear-gradient(135deg, #7b5cff, #2ee6c8); }
+.pick.g2 { background: linear-gradient(135deg, #ff6b9d, #ffa45c); }
+.pick.g3 { background: linear-gradient(135deg, #4a8cff, #7bd6ff); }
+.pick.g4 { background: linear-gradient(135deg, #ffb03a, #ff6b6b); }
+.pick.g5 { background: linear-gradient(135deg, #35c76a, #a8e063); }
+.pick.g6 { background: linear-gradient(135deg, #9b5de5, #f15bb5); }
+.pick.g7 { background: linear-gradient(135deg, #00b8d9, #5b8def); }
+.pick.g8 { background: linear-gradient(135deg, #6c5ce7, #ff9ff3); }
+
+.upload-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.upload-btn,
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.upload-btn {
+  border-color: rgba(123, 92, 255, 0.35);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.preview-label {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+:deep(.me-dialog) {
+  max-width: 92vw;
+  border-radius: 18px;
+}
+
 /* 手机上更像 App：卡片只留底色，不要描边 */
 @media (max-width: 768px) {
   .profile,
@@ -263,6 +651,9 @@ function onLogout() {
   }
   .logout {
     background: #fff;
+  }
+  .avatar-grid {
+    gap: 14px;
   }
 }
 </style>

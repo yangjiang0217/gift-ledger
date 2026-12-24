@@ -10,6 +10,15 @@ public final class PermissionGuard {
     private PermissionGuard() {
     }
 
+    /** 只要登录即可：改自己的头像、姓名、密码这类 */
+    public static CurrentUser requireLogin() {
+        CurrentUser user = UserContext.get();
+        if (user == null) {
+            throw new BizException(401, "未登录或登录已过期");
+        }
+        return user;
+    }
+
     /** 必须为管理员 */
     public static CurrentUser requireAdmin() {
         CurrentUser user = UserContext.get();

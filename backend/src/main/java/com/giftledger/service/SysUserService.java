@@ -2,6 +2,8 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.giftledger.common.BizException;
+import com.giftledger.dto.ChangePasswordRequest;
+import com.giftledger.dto.ProfileUpdateRequest;
 import com.giftledger.dto.UserSaveRequest;
 import com.giftledger.entity.SysUser;
 import com.giftledger.mapper.SysUserMapper;
@@ -76,10 +78,58 @@ public class SysUserService {
     }
 
     /**
+     * 自己改个人信息：姓名与头像，只能改自己
+     */
+    public SysUser updateProfile(ProfileUpdateRequest req) {
+        CurrentUser me = PermissionGuard.requireLogin();
+        SysUser user = sysUserMapper.selectById(me.getUserId());
+        if (user == null) {
+            throw new BizException("用户不存在");
+        }
+        String avatar = req.getAvatar();
+        // 只允许留空、预置头像标识，或不超过 300KB 的图片 dataURL，避免被塞进超大内容
+        if (StringUtils.hasText(avatar)) {
+            boolean preset = avatar.length() <= 8 && avatar.startsWith("g");
+            boolean dataUrl = avatar.startsWith("data:image/") && avatar.length() <= 400_000;
+            if (!preset && !dataUrl) {
+                throw new BizException("头像格式不支持");
+            }
+        }
+        user.setRealName(req.getRealName().trim());
+        user.setAvatar(StringUtils.hasText(avatar) ? avatar : null);
+        sysUserMapper.updateById(user);
+        user.setPasswordHash(null);
+        return user;
+    }
+
+    /**
+     * 自己改密码：必须验原密码，改完当前 token 仍然有效
+     */
+    public void changeOwnPassword(ChangePasswordRequest req) {
+        CurrentUser me = PermissionGuard.requireLogin();
+        SysUser user = sysUserMapper.selectById(me.getUserId());
+        if (user == null) {
+            throw new BizException("用户不存在");
+        }
+        if (!passwordEncoder.matches(req.getOldPassword(), user.getPasswordHash())) {
+            throw new BizException("原密码不对");
+        }
+        if (passwordEncoder.matches(req.getNewPassword(), user.getPasswordHash())) {
+            throw new BizException("新密码不能和原密码一样");
+        }
+        user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        sysUserMapper.updateById(user);
+    }
+
+    /**
      * 管理员重置密码：密码由系统随机生成，不让人工指定，明文只返回这一次
      */
     public String resetPassword(Long id) {
-        PermissionGuard.requireAdmin();
+        CurrentUser admin = PermissionGuard.requireAdmin();
+        if (admin.getUserId().equals(id)) {
+            // 自己的密码必须走修改密码，要先验原密码，不能绕过
+            throw new BizException("改自己的密码请用「修改密码」，需要先填原密码");
+        }
         SysUser exist = sysUserMapper.selectById(id);
         if (exist == null) {
             throw new BizException("用户不存在");

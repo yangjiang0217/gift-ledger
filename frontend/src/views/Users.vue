@@ -39,7 +39,15 @@
         </span>
         <div class="ops">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button link type="warning" @click="onResetPassword(row)">重置密码</el-button>
+          <el-button
+            link
+            type="warning"
+            :disabled="row.id === currentUserId"
+            :title="row.id === currentUserId ? '本人改密码请到「我的 → 登录密码」' : ''"
+            @click="onResetPassword(row)"
+          >
+            重置密码
+          </el-button>
           <el-button
             v-if="row.status === 0"
             link
@@ -165,6 +173,10 @@ async function onSave() {
 }
 
 async function onResetPassword(row) {
+  if (row.id === currentUserId) {
+    ElMessage.info('本人改密码请到「我的 → 登录密码」，那里要填原密码')
+    return
+  }
   await ElMessageBox.confirm(
     `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废。`,
     '重置密码',

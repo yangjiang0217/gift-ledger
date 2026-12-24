@@ -3,8 +3,6 @@ package com.giftledger.controller;
 import com.giftledger.common.Result;
 import com.giftledger.dto.LoginRequest;
 import com.giftledger.dto.LoginResponse;
-import com.giftledger.security.CurrentUser;
-import com.giftledger.security.UserContext;
 import com.giftledger.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +21,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public Result<CurrentUser> me() {
-        return Result.ok(UserContext.get());
+    public Result<LoginResponse> me() {
+        return Result.ok(authService.profile());
     }
 }

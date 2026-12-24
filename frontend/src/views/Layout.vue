@@ -29,7 +29,10 @@
     <div class="body">
       <header class="top">
         <div class="who">
-          <span class="avatar">{{ initial }}</span>
+          <span class="avatar" :class="avatarIsImage ? '' : avatarPreset">
+            <img v-if="avatarIsImage" :src="avatar" alt="" />
+            <template v-else>{{ initial }}</template>
+          </span>
           <span class="meta">
             <span class="nick">{{ user.realName || user.username }}</span>
             <span class="role" :class="role">{{ roleText }}</span>
@@ -68,7 +71,10 @@
         人情账本
       </span>
       <button type="button" class="me-btn" @click="router.push('/me')">
-        <span class="avatar-sm">{{ initial }}</span>
+        <span class="avatar-sm" :class="avatarIsImage ? '' : avatarPreset">
+          <img v-if="avatarIsImage" :src="avatar" alt="" />
+          <template v-else>{{ initial }}</template>
+        </span>
       </button>
     </header>
 
@@ -123,18 +129,28 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBackup } from '../composables/useBackup'
+import { getCurrentUser } from '../api/auth'
 import RecordDialog from '../components/RecordDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const { backuping, backupNow } = useBackup()
 
-const user = JSON.parse(localStorage.getItem('user') || '{}')
-const role = user.role || ''
-const isAdmin = computed(() => role === 'admin')
-const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role] || role))
+/* 头像与姓名可能在「我的」里改过，用响应式的一份，改完立刻更新 */
+const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
+const role = computed(() => user.value.role || '')
+const isAdmin = computed(() => role.value === 'admin')
+const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
 const activeMenu = computed(() => route.path)
-const initial = computed(() => (user.realName || user.username || '?').slice(0, 1))
+const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
+const avatar = computed(() => user.value.avatar || '')
+const avatarIsImage = computed(() => avatar.value.startsWith('data:image/'))
+const PRESETS = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']
+const avatarPreset = computed(() => (PRESETS.includes(avatar.value) ? avatar.value : ''))
+
+function syncUser() {
+  user.value = JSON.parse(localStorage.getItem('user') || '{}')
+}
 
 /* 手机与电脑用两套外壳，靠视口宽度切换，只渲染其中一套 */
 const mq = window.matchMedia('(max-width: 768px)')
@@ -142,8 +158,31 @@ const isMobile = ref(mq.matches)
 const onChange = (e) => {
   isMobile.value = e.matches
 }
-onMounted(() => mq.addEventListener('change', onChange))
-onUnmounted(() => mq.removeEventListener('change', onChange))
+onMounted(() => {
+  mq.addEventListener('change', onChange)
+  window.addEventListener('gift:profile-changed', syncUser)
+  refreshProfile()
+})
+
+/* 每次进入应用都向服务端要一次最新资料：
+   头像/姓名改了立刻可见，账号被停用也会在下次进入时被拦下 */
+async function refreshProfile() {
+  if (!localStorage.getItem('token')) return
+  try {
+    const me = await getCurrentUser()
+    if (me && me.userId) {
+      const next = { ...JSON.parse(localStorage.getItem('user') || '{}'), ...me }
+      localStorage.setItem('user', JSON.stringify(next))
+      syncUser()
+    }
+  } catch (e) {
+    // 401/403 由 request 拦截器统一跳登录，这里不再弹错
+  }
+}
+onUnmounted(() => {
+  mq.removeEventListener('change', onChange)
+  window.removeEventListener('gift:profile-changed', syncUser)
+})
 
 /* 手机外壳下锁住页面本身，滚动只发生在内容区 */
 watch(
@@ -369,6 +408,33 @@ function onLogout() {
   align-items: center;
   gap: 10px;
 }
+
+.avatar img,
+.avatar-sm img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 预置头像：不同渐变底，白字首字 */
+.avatar.g1,
+.avatar-sm.g1 { background: linear-gradient(135deg, #7b5cff, #2ee6c8); }
+.avatar.g2,
+.avatar-sm.g2 { background: linear-gradient(135deg, #ff6b9d, #ffa45c); }
+.avatar.g3,
+.avatar-sm.g3 { background: linear-gradient(135deg, #4a8cff, #7bd6ff); }
+.avatar.g4,
+.avatar-sm.g4 { background: linear-gradient(135deg, #ffb03a, #ff6b6b); }
+.avatar.g5,
+.avatar-sm.g5 { background: linear-gradient(135deg, #35c76a, #a8e063); }
+.avatar.g6,
+.avatar-sm.g6 { background: linear-gradient(135deg, #9b5de5, #f15bb5); }
+.avatar.g7,
+.avatar-sm.g7 { background: linear-gradient(135deg, #00b8d9, #5b8def); }
+.avatar.g8,
+.avatar-sm.g8 { background: linear-gradient(135deg, #6c5ce7, #ff9ff3); }
 
 .avatar {
   width: 34px;
