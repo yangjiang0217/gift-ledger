@@ -307,6 +307,76 @@ async function onLogin() {
   color: var(--ink-3);
 }
 
+/* ===== 视觉增强：光斑、渐变标题、玻璃表单卡 ===== */
+.brand::before {
+  content: '';
+  position: absolute;
+  top: -18%;
+  right: -14%;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 42%, rgba(47, 158, 126, 0.34), rgba(47, 158, 126, 0) 68%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.brand-inner {
+  animation: rise-in 0.6s var(--ease-out) both;
+}
+
+.brand h1 {
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -1.8px;
+  background: linear-gradient(120deg, #14372e 0%, #1f6f5c 45%, #2f9e7e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-mark .dot {
+  box-shadow: 0 8px 20px -10px rgba(31, 111, 92, 0.9);
+}
+
+.points li::before {
+  background: var(--grad-brand);
+  opacity: 1;
+  width: 7px;
+  height: 7px;
+}
+
+.form-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 30px 70px -42px rgba(28, 25, 23, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  animation: rise-in 0.55s var(--ease-out) 0.08s both;
+}
+
+.form-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 28px;
+  right: 28px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--grad-brand);
+}
+
+.demo-row {
+  transition: border-color 0.16s, background 0.16s, transform 0.16s;
+}
+
+.demo-row:hover {
+  transform: translateX(2px);
+  box-shadow: 0 8px 20px -16px rgba(28, 25, 23, 0.5);
+}
+
 /* 窄屏：只保留表单 */
 @media (max-width: 900px) {
   .login-page {

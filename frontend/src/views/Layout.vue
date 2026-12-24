@@ -44,7 +44,11 @@
       </header>
 
       <main class="content">
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <transition name="page" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
       </main>
     </div>
   </div>
@@ -67,8 +71,12 @@
       </button>
     </header>
 
-    <main class="app-main">
-      <router-view />
+    <main class="app-main" :class="{ 'no-scroll': fillPage }">
+      <router-view v-slot="{ Component }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
     </main>
 
     <nav class="tabbar">
@@ -88,7 +96,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBackup } from '../composables/useBackup'
 
@@ -111,6 +119,14 @@ const onChange = (e) => {
 }
 onMounted(() => mq.addEventListener('change', onChange))
 onUnmounted(() => mq.removeEventListener('change', onChange))
+
+/* 手机外壳下锁住页面本身，滚动只发生在内容区 */
+watch(
+  isMobile,
+  (v) => document.body.classList.toggle('app-shell', v),
+  { immediate: true }
+)
+onUnmounted(() => document.body.classList.remove('app-shell'))
 
 const iconRecords =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'
@@ -147,6 +163,9 @@ const tabs = [
 
 const isTabPage = computed(() => tabs.some((t) => t.path === route.path))
 
+/* 列表页自己内部滚动，页面本身不滚 */
+const fillPage = computed(() => ['/records', '/contacts'].includes(route.path))
+
 function isActive(tab) {
   if (tab.path === '/me') return route.path === '/me' || route.path === '/users'
   return route.path === tab.path
@@ -175,14 +194,14 @@ function onLogout() {
 }
 
 .side {
-  width: 208px;
-  flex: 0 0 208px;
+  width: 212px;
+  flex: 0 0 212px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 20px 14px;
-  background: #fffdfa;
-  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffdfa, #fbf8f3);
+  border-right: 1px solid rgba(234, 230, 223, 0.9);
 }
 
 .brand {
@@ -241,10 +260,19 @@ function onLogout() {
   color: var(--ink);
 }
 
+.nav-item {
+  position: relative;
+}
+
 .nav-item.active {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--grad-brand);
+  color: #fff;
   font-weight: 600;
+  box-shadow: var(--glow-brand);
+}
+
+.nav-item.active .glyph {
+  opacity: 1;
 }
 
 .nav-item .glyph {
@@ -283,9 +311,8 @@ function onLogout() {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 24px;
-  background: rgba(255, 253, 250, 0.9);
-  backdrop-filter: blur(6px);
-  border-bottom: 1px solid var(--line);
+  background: rgba(252, 250, 247, 0.94);
+  border-bottom: 1px solid rgba(234, 230, 223, 0.8);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -303,10 +330,11 @@ function onLogout() {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--grad-brand);
+  color: #fff;
   font-weight: 700;
   font-size: 14px;
+  box-shadow: 0 6px 16px -8px rgba(31, 111, 92, 0.8);
 }
 
 .meta {
@@ -356,10 +384,11 @@ function onLogout() {
 
 /* ========== 手机 App 外壳 ========== */
 .app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--bg);
 }
 
@@ -374,9 +403,8 @@ function onLogout() {
   height: 50px;
   padding: 0 12px;
   padding-top: env(safe-area-inset-top);
-  background: rgba(250, 249, 246, 0.92);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line-2);
+  background: rgba(250, 249, 246, 0.96);
+  border-bottom: 1px solid rgba(234, 230, 223, 0.7);
 }
 
 .app-brand {
@@ -427,52 +455,87 @@ function onLogout() {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--grad-brand);
+  color: #fff;
   font-weight: 700;
   font-size: 13px;
+  box-shadow: 0 6px 14px -8px rgba(31, 111, 92, 0.85);
 }
 
 .app-main {
   flex: 1;
   min-width: 0;
-  padding: 12px 12px calc(74px + env(safe-area-inset-bottom));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 10px 12px calc(96px + env(safe-area-inset-bottom));
+}
+
+.app-main.no-scroll {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.app-main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.appbar {
+  flex: none;
 }
 
 .tabbar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   z-index: 30;
   display: flex;
   align-items: stretch;
   gap: 2px;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: rgba(255, 254, 252, 0.96);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--line-2);
+  padding: 5px;
+  border-radius: 26px;
+  background: rgba(255, 254, 252, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 18px 40px -18px rgba(28, 25, 23, 0.42);
 }
 
 .tab {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 6px 0 4px;
+  padding: 7px 0 6px;
   border: none;
   background: none;
-  border-radius: 12px;
+  border-radius: 21px;
   color: var(--ink-3);
   font-family: inherit;
   cursor: pointer;
-  transition: color 0.16s;
+  transition: color 0.18s var(--ease-out), background 0.18s var(--ease-out);
 }
 
 .tab .ico {
   display: flex;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 158, 126, 0.24), rgba(47, 158, 126, 0) 70%);
 }
 
 .tab .tlabel {
@@ -482,10 +545,15 @@ function onLogout() {
 
 .tab.active {
   color: var(--brand);
+  background: linear-gradient(180deg, rgba(47, 158, 126, 0.1), rgba(47, 158, 126, 0.02));
+}
+
+.tab.active .ico {
+  transform: translateY(-1px) scale(1.05);
 }
 
 .tab.active .tlabel {
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .tab:active {

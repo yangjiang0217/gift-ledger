@@ -1,31 +1,67 @@
 <template>
-  <div v-loading="loading">
+  <div v-loading="loading" class="stats">
     <div class="page-head">
       <div>
         <h2 class="page-title">统计汇总</h2>
-        <p class="page-sub">按当前全部记录汇总，不收筛选条件影响</p>
+        <p class="page-sub">按当前全部记录汇总，不受筛选条件影响</p>
       </div>
     </div>
 
-    <div class="kpis">
-      <div class="kpi">
-        <span class="label">记录总数</span>
-        <span class="value num">{{ overview.totalCount }}<em>笔</em></span>
+    <div class="stats-top">
+      <div class="kpis">
+        <div class="kpi">
+          <span class="label">记录总数</span>
+          <span class="value num">{{ Math.round(cCount) }}<em>笔</em></span>
+          <span class="kpi-note">全部往来条目</span>
+        </div>
+        <div class="kpi">
+          <span class="label">累计收到</span>
+          <span class="value money-in num">¥ {{ fmt(cIn) }}</span>
+          <span class="kpi-note">别人随给我的</span>
+        </div>
+        <div class="kpi">
+          <span class="label">累计送出</span>
+          <span class="value money-out num">¥ {{ fmt(cOut) }}</span>
+          <span class="kpi-note">我随出去的</span>
+        </div>
+        <div class="kpi">
+          <span class="label">净额（收到 − 送出）</span>
+          <span class="value num" :class="net >= 0 ? 'money-in' : 'money-out'">
+            {{ net >= 0 ? '+' : '−' }}¥{{ fmt(Math.abs(net)) }}
+          </span>
+          <span class="kpi-note">{{ net >= 0 ? '人情盈余，先收后还' : '人情待还，记得回礼' }}</span>
+        </div>
       </div>
-      <div class="kpi">
-        <span class="label">累计收到</span>
-        <span class="value in num">¥ {{ fmt(overview.totalIn) }}</span>
-      </div>
-      <div class="kpi">
-        <span class="label">累计送出</span>
-        <span class="value out num">¥ {{ fmt(overview.totalOut) }}</span>
-      </div>
-      <div class="kpi">
-        <span class="label">净额（收到 − 送出）</span>
-        <span class="value num" :class="net >= 0 ? 'in' : 'out'">
-          {{ net >= 0 ? '+' : '−' }} ¥ {{ fmt(Math.abs(net)) }}
-        </span>
-        <span class="kpi-note">{{ net >= 0 ? '人情盈余' : '人情待还' }}</span>
+
+      <div class="donut-card">
+        <h3 class="block-title">收送占比</h3>
+        <div class="donut-wrap">
+          <svg viewBox="0 0 120 120" class="donut" aria-hidden="true">
+            <defs>
+              <linearGradient id="ring-in" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#16614f" />
+                <stop offset="100%" stop-color="#5cc4a3" />
+              </linearGradient>
+              <linearGradient id="ring-out" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#a9531f" />
+                <stop offset="100%" stop-color="#e9b071" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="60" cy="60" r="46" />
+            <circle class="ring ring-in" cx="60" cy="60" r="46" :style="ringStyle(inPct, 0)" />
+            <circle class="ring ring-out" cx="60" cy="60" r="46" :style="ringStyle(outPct, inPct)" />
+          </svg>
+          <div class="donut-center">
+            <span class="dc-label">净额</span>
+            <span class="dc-value num" :class="net >= 0 ? 'in' : 'out'">
+              {{ net >= 0 ? '+' : '−' }}{{ fmtShort(Math.abs(net)) }}
+            </span>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="lg"><i class="sw in"></i>收到 {{ inPct }}%</span>
+          <span class="lg"><i class="sw out"></i>送出 {{ outPct }}%</span>
+        </div>
       </div>
     </div>
 
@@ -34,7 +70,7 @@
         按往来对象汇总
         <span class="hint">条形长度按本表最大值缩放</span>
       </h3>
-      <div v-if="contactStats.length" class="bars">
+      <div v-if="contactStats.length" class="bars stagger">
         <div v-for="row in contactStats" :key="row.contactId" class="bar-row">
           <div class="bar-head">
             <span class="name">
@@ -62,7 +98,7 @@
 
     <div class="panel">
       <h3 class="block-title">按月汇总</h3>
-      <div v-if="monthStats.length" class="bars">
+      <div v-if="monthStats.length" class="bars stagger">
         <div v-for="row in monthStats" :key="row.month" class="bar-row">
           <div class="bar-head">
             <span class="name num">{{ row.month }}</span>
@@ -88,7 +124,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { overview as fetchOverview, byContact, byMonth } from '../api/stats'
 
 const loading = ref(false)
@@ -97,6 +133,24 @@ const contactStats = ref([])
 const monthStats = ref([])
 
 const net = computed(() => Number(overview.value.totalIn || 0) - Number(overview.value.totalOut || 0))
+
+const totalFlow = computed(() => Number(overview.value.totalIn || 0) + Number(overview.value.totalOut || 0))
+const inPct = computed(() =>
+  totalFlow.value > 0 ? Math.round((Number(overview.value.totalIn) / totalFlow.value) * 100) : 0
+)
+const outPct = computed(() => (totalFlow.value > 0 ? 100 - inPct.value : 0))
+
+/* 环形图：周长 2πr（r=46），按百分比切两段 */
+const CIRC = 2 * Math.PI * 46
+
+function ringStyle(percent, offsetPercent) {
+  const len = (percent / 100) * CIRC
+  const offset = (offsetPercent / 100) * CIRC
+  return {
+    strokeDasharray: `${len} ${CIRC - len}`,
+    strokeDashoffset: `${-offset}`
+  }
+}
 
 const contactMax = computed(() =>
   Math.max(1, ...contactStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
@@ -109,12 +163,45 @@ function fmt(v) {
   return v == null ? '0.00' : Number(v).toFixed(2)
 }
 
+function fmtShort(v) {
+  const n = Number(v || 0)
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toFixed(0)
+}
+
 function pct(v, max) {
   const n = Number(v || 0)
   if (!n) return '0%'
-  // 留出 8% 最小可见宽度，避免小额几乎看不见
   return `${Math.max(8, Math.round((n / max) * 100))}%`
 }
+
+/* 数字滚动：数据到位时从 0 涨到目标值，避免页面“跳”一下 */
+function useCountUp(source, duration = 720) {
+  const shown = ref(0)
+  let raf = null
+  watch(
+    source,
+    (target) => {
+      const to = Number(target || 0)
+      const from = Number(shown.value || 0)
+      const t0 = performance.now()
+      cancelAnimationFrame(raf)
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / duration)
+        const eased = 1 - Math.pow(1 - p, 3)
+        shown.value = from + (to - from) * eased
+        if (p < 1) raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    },
+    { immediate: true }
+  )
+  onBeforeUnmount(() => cancelAnimationFrame(raf))
+  return shown
+}
+
+const cCount = useCountUp(computed(() => overview.value.totalCount))
+const cIn = useCountUp(computed(() => overview.value.totalIn))
+const cOut = useCountUp(computed(() => overview.value.totalOut))
 
 async function load() {
   loading.value = true
@@ -131,14 +218,22 @@ onMounted(load)
 </script>
 
 <style scoped>
+.stats-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 12px;
+  margin-bottom: 14px;
+  align-items: stretch;
+}
+
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
 }
 
 .kpi {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -147,6 +242,26 @@ onMounted(load)
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
+  overflow: hidden;
+  transition: box-shadow 0.24s var(--ease-out), transform 0.24s var(--ease-out);
+}
+
+.kpi::after {
+  content: '';
+  position: absolute;
+  right: -30px;
+  top: -40px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 158, 126, 0.14), rgba(47, 158, 126, 0) 70%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+  }
 }
 
 .kpi .label {
@@ -155,9 +270,10 @@ onMounted(load)
 }
 
 .kpi .value {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
 }
 
 .kpi .value em {
@@ -166,19 +282,124 @@ onMounted(load)
   font-weight: 500;
   color: var(--ink-3);
   margin-left: 4px;
-}
-
-.kpi .value.in {
-  color: var(--brand);
-}
-
-.kpi .value.out {
-  color: var(--accent);
+  letter-spacing: 0;
 }
 
 .kpi-note {
   font-size: 11.5px;
   color: var(--ink-3);
+}
+
+/* 环形图 */
+.donut-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+
+.donut-card .block-title {
+  margin-bottom: 4px;
+}
+
+.donut-wrap {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+}
+
+.donut {
+  width: 150px;
+  height: 150px;
+  transform: rotate(-90deg);
+}
+
+.ring-bg {
+  fill: none;
+  stroke: #f1eee8;
+  stroke-width: 13;
+}
+
+.ring {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+  animation: ring-grow 0.9s var(--ease-out) both;
+}
+
+.ring-in {
+  stroke: url(#ring-in);
+}
+
+.ring-out {
+  stroke: url(#ring-out);
+}
+
+@keyframes ring-grow {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+
+.donut-center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dc-label {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.dc-value {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+}
+
+.dc-value.in {
+  color: var(--brand);
+}
+
+.dc-value.out {
+  color: var(--accent);
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 10px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.lg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sw {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.sw.in {
+  background: linear-gradient(135deg, #16614f, #5cc4a3);
+}
+
+.sw.out {
+  background: linear-gradient(135deg, #a9531f, #e9b071);
 }
 
 /* 条形 */
@@ -223,7 +444,6 @@ onMounted(load)
   color: var(--ink-3);
 }
 
-/* 窄屏才把金额挪到标题行，条内文字隐藏 */
 .amounts {
   display: none;
   margin-left: auto;
@@ -252,18 +472,20 @@ onMounted(load)
 .bar {
   height: 16px;
   min-height: 3px;
-  border-radius: 5px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
-  transition: width 0.35s ease;
+  transform-origin: left center;
+  animation: grow-x 0.66s var(--ease-out) both;
+  box-shadow: 0 6px 14px -10px rgba(28, 25, 23, 0.5);
 }
 
 .bar.in {
-  background: linear-gradient(90deg, #4f9a83, #7fb3a1);
+  background: var(--grad-brand);
 }
 
 .bar.out {
-  background: linear-gradient(90deg, #cf8b5e, #dcae8c);
+  background: var(--grad-accent);
 }
 
 .bar-val {
@@ -271,31 +493,57 @@ onMounted(load)
   font-size: 11px;
   color: #fff;
   white-space: nowrap;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
 }
 
 @media (max-width: 980px) {
-  .kpis {
-    grid-template-columns: repeat(2, 1fr);
+  .stats-top {
+    grid-template-columns: 1fr;
+  }
+  .donut-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+  .donut-card .block-title {
+    display: none;
+  }
+  .donut-wrap {
+    min-height: 120px;
+    flex: none;
+    width: 130px;
+  }
+  .donut {
+    width: 120px;
+    height: 120px;
+  }
+  .legend {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 0;
   }
 }
 
 @media (max-width: 560px) {
   .kpis {
-    grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
   .kpi {
-    padding: 12px;
+    padding: 13px;
   }
   .kpi .value {
-    font-size: 18px;
-    letter-spacing: -0.3px;
+    font-size: 19px;
+    letter-spacing: -0.4px;
   }
-  .bar-val {
+  .kpi-note {
     display: none;
   }
   .amounts {
     display: inline-flex;
+  }
+  .bar-val {
+    display: none;
   }
 }
 </style>

@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <div class="page page-fill">
+    <div class="app-sticky">
     <div class="page-head">
       <div>
         <h2 class="page-title">往来对象</h2>
@@ -20,6 +21,7 @@
         :prefix-icon="Search"
       />
       <span class="tip">点电话可直接拨号；卡片上显示与之往来的笔数</span>
+    </div>
     </div>
 
     <div v-loading="loading" class="grid">
@@ -334,6 +336,20 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  /* 页面不整体滚动：标题与搜索栏固定，只有卡片列表滚动 */
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .app-sticky {
+    flex: none;
+    margin: 0 0 10px;
+  }
+  .app-sticky .page-head {
+    margin-bottom: 8px;
+  }
   .search-bar .kw {
     width: 100%;
   }
@@ -342,6 +358,17 @@ onMounted(() => {
   }
   .grid {
     grid-template-columns: 1fr;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 2px calc(88px + env(safe-area-inset-bottom));
+  }
+  .grid::-webkit-scrollbar {
+    width: 0;
+    height: 0;
   }
 }
 </style>

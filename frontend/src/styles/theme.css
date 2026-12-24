@@ -17,6 +17,16 @@
   --shadow-1: 0 1px 2px rgba(28, 25, 23, 0.05), 0 10px 30px -18px rgba(28, 25, 23, 0.18);
   --shadow-2: 0 2px 4px rgba(28, 25, 23, 0.06), 0 18px 40px -24px rgba(28, 25, 23, 0.28);
 
+  /* 渐变色与光晕：标题、金额、主按钮、悬浮按钮用同一套，保证观感统一 */
+  --brand-2: #2f9e7e;
+  --brand-3: #5cc4a3;
+  --grad-brand: linear-gradient(135deg, #16614f 0%, #2f9e7e 55%, #5cc4a3 100%);
+  --grad-accent: linear-gradient(135deg, #a9531f 0%, #e0913f 100%);
+  --grad-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.4));
+  --glow-brand: 0 16px 34px -16px rgba(31, 111, 92, 0.6);
+  --glow-accent: 0 16px 34px -16px rgba(224, 145, 63, 0.55);
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+
   /* Element Plus 主题变量覆盖 */
   --el-color-primary: #1f6f5c;
   --el-color-primary-light-3: #5a9c8a;
@@ -55,7 +65,11 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(1100px 620px at 86% -14%, rgba(47, 158, 126, 0.12), transparent 62%),
+    radial-gradient(900px 540px at -10% 106%, rgba(224, 145, 63, 0.12), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--el-font-family);
   -webkit-font-smoothing: antialiased;
@@ -297,4 +311,147 @@ body {
     transform: translateY(0);
     opacity: 1;
   }
+}
+
+/* ========== 观感增强：渐变、入场动效、可见反馈 ========== */
+
+/* 标题与金额的渐变字 */
+.grad-title {
+  background: var(--grad-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.money-in,
+.money-out {
+  font-weight: 680;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.money-in {
+  background-image: var(--grad-brand);
+}
+
+.money-out {
+  background-image: var(--grad-accent);
+}
+
+/* 卡片：轻微浮起 + 更柔的阴影 */
+.panel {
+  transition: box-shadow 0.24s var(--ease-out), border-color 0.24s var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .panel:hover {
+    border-color: #e2dcd1;
+    box-shadow: var(--shadow-2);
+  }
+}
+
+/* 列表逐个升起 */
+.stagger > * {
+  animation: rise-in 0.44s var(--ease-out) both;
+}
+
+.stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.stagger > *:nth-child(7) { animation-delay: 0.26s; }
+.stagger > *:nth-child(8) { animation-delay: 0.3s; }
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 条形从左侧生长 */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger > *,
+  .bar {
+    animation: none !important;
+  }
+}
+
+/* 主按钮带渐变与光晕（仅主要操作，避免满屏发光） */
+.el-button--primary:not(.is-text):not(.is-link) {
+  background-image: var(--grad-brand);
+  border-color: transparent;
+  box-shadow: var(--glow-brand);
+}
+
+.el-button--primary:not(.is-text):not(.is-link):hover {
+  filter: brightness(1.04);
+  box-shadow: 0 18px 38px -16px rgba(31, 111, 92, 0.7);
+}
+
+.el-button--primary:not(.is-text):not(.is-link):active {
+  transform: translateY(1px);
+}
+
+/* 输入框聚焦时给一点内发光 */
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--brand-2) inset, 0 0 0 4px rgba(47, 158, 126, 0.12) !important;
+}
+
+@media (max-width: 768px) {
+  body {
+    background-attachment: scroll;
+    background-image:
+      radial-gradient(620px 340px at 92% -8%, rgba(47, 158, 126, 0.16), transparent 60%),
+      radial-gradient(460px 300px at -14% 4%, rgba(224, 145, 63, 0.12), transparent 58%);
+    background-color: var(--bg);
+  }
+}
+
+/* 页面切换过渡（写在全局，避免 scoped 属性丢失） */
+.page-enter-active {
+  transition: opacity 0.24s var(--ease-out), transform 0.24s var(--ease-out);
+}
+
+.page-leave-active {
+  transition: opacity 0.12s ease;
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+/* 手机外壳：锁住页面本身，滚动只发生在内容区/列表 */
+body.app-shell {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.app-shell #app {
+  height: 100%;
+  overflow: hidden;
 }

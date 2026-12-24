@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <div class="page page-fill">
+    <div class="app-sticky">
     <div class="page-head">
       <div>
         <h2 class="page-title">往来记录</h2>
@@ -22,22 +23,24 @@
         clearable
         :prefix-icon="Search"
       />
-      <el-select v-model="query.direction" class="sel" placeholder="全部方向" clearable>
-        <el-option label="收到" value="收到" />
-        <el-option label="送出" value="送出" />
-      </el-select>
-      <el-select v-model="query.contactId" class="sel wide" placeholder="全部对象" clearable>
-        <el-option v-for="c in contacts" :key="c.id" :label="c.name" :value="c.id" />
-      </el-select>
-      <el-date-picker
-        v-model="dateRange"
-        class="range"
-        type="daterange"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        value-format="YYYY-MM-DD"
-      />
+      <div class="adv" :class="{ open: showAdv }">
+        <el-select v-model="query.direction" class="sel" placeholder="全部方向" clearable>
+          <el-option label="收到" value="收到" />
+          <el-option label="送出" value="送出" />
+        </el-select>
+        <el-select v-model="query.contactId" class="sel wide" placeholder="全部对象" clearable>
+          <el-option v-for="c in contacts" :key="c.id" :label="c.name" :value="c.id" />
+        </el-select>
+        <el-date-picker
+          v-model="dateRange"
+          class="range"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          value-format="YYYY-MM-DD"
+        />
+      </div>
       <div class="quick">
         <button
           v-for="q in quickTabs"
@@ -50,7 +53,11 @@
           {{ q.label }}
         </button>
       </div>
+      <button type="button" class="chip adv-toggle" :class="{ on: showAdv || advCount > 0 }" @click="showAdv = !showAdv">
+        筛选<em v-if="advCount">·{{ advCount }}</em>
+      </button>
       <el-button text class="reset" @click="resetQuery">重置</el-button>
+    </div>
     </div>
 
     <div class="panel list-panel">
@@ -246,6 +253,16 @@ const contacts = ref([])
 const loading = ref(false)
 const total = ref(0)
 const dateRange = ref([])
+const showAdv = ref(false)
+
+/* 高级筛选里已设置的条件个数，用于按钮上的角标 */
+const advCount = computed(() => {
+  let n = 0
+  if (query.direction) n += 1
+  if (query.contactId) n += 1
+  if (dateRange.value && dateRange.value.length === 2) n += 1
+  return n
+})
 const quick = ref('all')
 const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', direction: '', contactId: null })
 const dialogVisible = ref(false)
@@ -415,6 +432,14 @@ onMounted(() => {
   gap: 10px;
   padding: 14px 16px;
   margin-bottom: 14px;
+}
+
+.adv {
+  display: contents;
+}
+
+.adv-toggle {
+  display: none;
 }
 
 .filters .kw {
@@ -636,6 +661,27 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  /* 页面不整体滚动：标题与筛选固定，只有列表区域滚动 */
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .app-sticky {
+    flex: none;
+    margin: 0 0 10px;
+  }
+  .app-sticky .page-head {
+    margin-bottom: 8px;
+  }
+  .app-sticky .page-title {
+    font-size: 21px;
+    background: linear-gradient(120deg, #14372e, #1f6f5c 55%, #2f9e7e);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
   .add-inline {
     display: none;
   }
@@ -649,12 +695,12 @@ onMounted(() => {
     height: 54px;
     border: none;
     border-radius: 50%;
-    background: var(--brand);
+    background-image: var(--grad-brand);
     color: #fff;
     cursor: pointer;
     z-index: 40;
-    box-shadow: 0 10px 26px -10px rgba(31, 111, 92, 0.75);
-    transition: transform 0.12s;
+    box-shadow: 0 14px 32px -12px rgba(31, 111, 92, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.35) inset;
+    transition: transform 0.14s var(--ease-out), box-shadow 0.14s var(--ease-out);
   }
   .fab:active {
     transform: scale(0.95);
@@ -674,6 +720,28 @@ onMounted(() => {
   .filters .range {
     width: 100%;
   }
+  .adv {
+    display: none;
+    width: 100%;
+    order: 5;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .adv.open {
+    display: flex;
+  }
+  .adv .range {
+    width: 100%;
+  }
+  .adv-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    order: 3;
+  }
+  .adv-toggle em {
+    font-style: normal;
+  }
   .filters .sel,
   .filters .sel.wide {
     flex: 1;
@@ -689,7 +757,17 @@ onMounted(() => {
     margin-left: auto;
   }
   .list-panel {
-    padding: 0 12px 10px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 12px calc(88px + env(safe-area-inset-bottom));
+  }
+  .list-panel::-webkit-scrollbar {
+    width: 0;
+    height: 0;
   }
   .desk-table {
     display: none;
