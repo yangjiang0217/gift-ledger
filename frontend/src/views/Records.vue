@@ -176,116 +176,12 @@
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑记录' : '新增记录'" width="480px">
-      <el-form :model="form" label-width="80px">
-        <el-form-item label="日期">
-          <el-date-picker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="方向">
-          <el-radio-group v-model="form.direction">
-            <el-radio value="收到">收到</el-radio>
-            <el-radio value="送出">送出</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="事由">
-          <div class="reason-wrap">
-            <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
-            <div class="quick-reasons">
-              <button
-                v-for="r in reasonPresets"
-                :key="r"
-                type="button"
-                class="chip sm"
-                :class="{ on: form.reason === r }"
-                @click="form.reason = r"
-              >
-                {{ r }}
-              </button>
-            </div>
-          </div>
-        </el-form-item>
-        <el-form-item label="类型">
-          <el-select v-model="form.giftCategory" placeholder="选择类型" style="width: 100%">
-            <el-option label="现金" value="现金" />
-            <el-option label="实物" value="实物" />
-            <el-option label="烟酒" value="烟酒" />
-            <el-option label="请客" value="请客" />
-            <el-option label="其他" value="其他" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="金额">
-          <el-input-number v-model="form.amount" :precision="2" :min="0" style="width: 100%" />
-          <div class="quick-amounts">
-            <button v-for="v in amountPresets" :key="v" type="button" class="chip sm" @click="form.amount = v">
-              {{ v }}
-            </button>
-          </div>
-        </el-form-item>
-        <el-form-item label="明细">
-          <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
-        </el-form-item>
-        <el-form-item label="往来对象">
-          <div class="pick-row">
-            <el-select
-              v-model="form.contactId"
-              class="pick-sel"
-              placeholder="搜姓名或地址，攒得再多也找得到"
-              filterable
-              remote
-              :remote-method="searchContacts"
-              :loading="contactLoading"
-            >
-              <el-option
-                v-for="c in contacts"
-                :key="c.id"
-                :label="contactLabel(c)"
-                :value="c.id"
-              />
-              <template #empty>
-                <div class="sel-empty">没找到就直接新建，不用离开这一笔</div>
-              </template>
-            </el-select>
-            <el-button class="pick-new" @click="openQuickContact">＋ 新建</el-button>
-          </div>
-          <div v-if="!contacts.length && !contactLoading" class="form-tip">
-            对象可能还没建档，点右侧「新建」把姓名地址补上即可
-          </div>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 记账当口就能补建档：对象常常是第一次往来 -->
-    <el-dialog
-      v-model="newContactVisible"
-      title="新建往来对象"
-      width="400px"
-      append-to-body
-      class="quick-contact"
-    >
-      <el-form :model="newContact" label-width="60px">
-        <el-form-item label="姓名">
-          <el-input v-model="newContact.name" placeholder="如：张三" />
-        </el-form-item>
-        <el-form-item label="地址">
-          <el-input v-model="newContact.address" placeholder="如：幸福小区 3-2-501" />
-          <div class="form-tip">重名时必填，用来区分是哪一位</div>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="newContact.remark" placeholder="选填，如：大舅" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="newContactVisible = false">取消</el-button>
-        <el-button type="primary" :loading="newContactSaving" @click="onSaveQuickContact">保存并选中</el-button>
-      </template>
-    </el-dialog>
+    <RecordDialog
+      v-model="dialogVisible"
+      :record="editing"
+      :default-contact-id="query.contactId"
+      @saved="onSaved"
+    />
 
     <button v-if="writable" type="button" class="fab" aria-label="新增记录" @click="openCreate">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -296,13 +192,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import { pageRecords, createRecord, updateRecord, deleteRecord } from '../api/record'
-import { contactOptions, createContact } from '../api/contact'
+import { pageRecords, deleteRecord } from '../api/record'
+import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
+/* 记账弹窗抽成公共组件：记录页用，手机中间按钮也用它，随时能记 */
+import RecordDialog from '../components/RecordDialog.vue'
 
 const route = useRoute()
 const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -314,15 +212,7 @@ const loading = ref(false)
 const total = ref(0)
 const query = reactive({ pageNum: 1, pageSize: 20, keyword: '', direction: '', contactId: null })
 const dialogVisible = ref(false)
-const saving = ref(false)
-const form = reactive({
-  id: null, contactId: null, recordDate: '', reason: '', giftCategory: '',
-  amount: null, giftContent: '', direction: '收到', remark: '', version: null
-})
-
-const amountPresets = [200, 300, 500, 800, 1000]
-/* 人情往来就那几件事，点一下比手打快 */
-const reasonPresets = ['结婚', '满月', '乔迁', '生日', '升学', '丧事', '请客', '过节']
+const editing = ref(null)
 
 /* 同名对象靠地址区分，下拉里把地址一起显示 */
 function contactLabel(c) {
@@ -358,39 +248,6 @@ async function searchContacts(kw) {
   }, 220)
 }
 
-/* 记账时遇到新对象：就在这一笔里建档，姓名默认取刚才搜的词 */
-const newContactVisible = ref(false)
-const newContactSaving = ref(false)
-const newContact = reactive({ name: '', address: '', remark: '' })
-
-function openQuickContact() {
-  Object.assign(newContact, { name: contactKeyword.value || '', address: '', remark: '' })
-  newContactVisible.value = true
-}
-
-async function onSaveQuickContact() {
-  if (!newContact.name || !newContact.name.trim()) {
-    ElMessage.warning('请先填姓名')
-    return
-  }
-  newContactSaving.value = true
-  try {
-    const created = await createContact({
-      name: newContact.name.trim(),
-      address: newContact.address || '',
-      remark: newContact.remark || ''
-    })
-    contacts.value = [created, ...contacts.value.filter((c) => c.id !== created.id)]
-    form.contactId = created.id
-    newContactVisible.value = false
-    ElMessage.success(`已建档并选中「${created.name}」`)
-  } catch (e) {
-    // 同名未填地址、同名同地址等冲突由后端返回原因，拦截器已提示
-  } finally {
-    newContactSaving.value = false
-  }
-}
-
 async function load() {
   loading.value = true
   try {
@@ -420,57 +277,20 @@ function resetQuery() {
   query.pageNum = 1
 }
 
-/* 记账基本都是当场记，日期默认今天，改日期是少数情况 */
-function today() {
-  const d = new Date()
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
 function openCreate() {
-  Object.assign(form, {
-    id: null,
-    contactId: query.contactId || null,
-    recordDate: today(),
-    reason: '',
-    giftCategory: '',
-    amount: null,
-    giftContent: '',
-    direction: '收到',
-    remark: '',
-    version: null
-  })
+  editing.value = null
   dialogVisible.value = true
 }
 
 function openEdit(row) {
-  Object.assign(form, row)
+  editing.value = { ...row }
   dialogVisible.value = true
 }
 
-async function onSave() {
-  if (!form.contactId) {
-    ElMessage.warning('请选择往来对象')
-    return
-  }
-  if (!form.recordDate) {
-    ElMessage.warning('请选择日期')
-    return
-  }
-  saving.value = true
-  try {
-    if (form.id) {
-      await updateRecord(form)
-    } else {
-      await createRecord(form)
-    }
-    ElMessage.success('保存成功')
-    dialogVisible.value = false
-    query.pageNum = 1
-    load()
-  } finally {
-    saving.value = false
-  }
+/* 保存成功后统一刷列表；从别处记的一笔也走这里（见 onMounted 的事件监听） */
+function onSaved() {
+  query.pageNum = 1
+  load()
 }
 
 async function onDelete(row) {
@@ -497,6 +317,12 @@ onMounted(() => {
   if (fromQuery) query.contactId = fromQuery
   searchContacts('')
   load()
+  // 手机中间按钮在别的页面记完一笔，这里要跟着刷新
+  window.addEventListener('gift:records-changed', onSaved)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('gift:records-changed', onSaved)
 })
 </script>
 
@@ -783,6 +609,20 @@ onMounted(() => {
   padding: 10px 12px;
   font-size: 12.5px;
   color: var(--ink-3);
+}
+
+.amount-wrap {
+  width: 100%;
+}
+
+.quick-amounts .chip.ghost {
+  color: var(--ink-3);
+}
+
+.quick-amounts .chip.ghost.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 
 .quick-amounts {

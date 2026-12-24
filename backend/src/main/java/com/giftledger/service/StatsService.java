@@ -34,7 +34,11 @@ public class StatsService {
         vo.setTotalCount(records.size());
         BigDecimal in = BigDecimal.ZERO;
         BigDecimal out = BigDecimal.ZERO;
+        long unknown = 0;
         for (GiftRecord r : records) {
+            if (r.getAmount() == null) {
+                unknown++;
+            }
             BigDecimal amount = r.getAmount() == null ? BigDecimal.ZERO : r.getAmount();
             if (IN.equals(r.getDirection())) {
                 in = in.add(amount);
@@ -42,6 +46,7 @@ public class StatsService {
                 out = out.add(amount);
             }
         }
+        vo.setUnknownAmountCount(unknown);
         vo.setTotalIn(in);
         vo.setTotalOut(out);
         return vo;

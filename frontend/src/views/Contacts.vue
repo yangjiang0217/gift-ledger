@@ -102,7 +102,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageContacts, createContact, updateContact, deleteContact } from '../api/contact'
@@ -230,7 +230,14 @@ async function onDelete(row) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('gift:records-changed', load)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('gift:records-changed', load)
+})
 </script>
 
 <style scoped>

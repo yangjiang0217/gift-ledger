@@ -57,6 +57,19 @@
   box-sizing: border-box;
 }
 
+/* 手机点按不要系统那层矩形高亮，交给圆角按钮自己的反馈 */
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 html,
 body,
 #app {

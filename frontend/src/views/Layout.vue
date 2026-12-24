@@ -36,6 +36,7 @@
           </span>
         </div>
         <div class="ops">
+          <el-button type="primary" class="quick-add" @click="openQuickRecord">＋ 记一笔</el-button>
           <el-button v-if="isAdmin" :loading="backuping" class="backup-btn" @click="backupNow">
             一键备份下载
           </el-button>
@@ -91,14 +92,26 @@
         <span class="ico" v-html="t.icon"></span>
         <span class="tlabel">{{ t.label }}</span>
       </button>
+      <button type="button" class="tab-add" aria-label="记一笔" @click="openQuickRecord">
+        <span class="plus">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+          </svg>
+        </span>
+        <span class="tlabel">记账</span>
+      </button>
     </nav>
   </div>
+
+  <!-- 随时可记账：两个外壳共用同一个弹窗 -->
+  <RecordDialog v-model="quickRecordOpen" @saved="onQuickSaved" />
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBackup } from '../composables/useBackup'
+import RecordDialog from '../components/RecordDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -138,10 +151,11 @@ const iconMe =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.8 20c0-3.4 3.2-5.6 7.2-5.6s7.2 2.2 7.2 5.6"/></svg>'
 
 const menus = computed(() => {
+  // 打开先看家底，统计放第一位当主页
   const list = [
+    { path: '/stats', label: '统计汇总', icon: iconStats },
     { path: '/records', label: '往来记录', icon: iconRecords },
-    { path: '/contacts', label: '往来对象', icon: iconContacts },
-    { path: '/stats', label: '统计汇总', icon: iconStats }
+    { path: '/contacts', label: '往来对象', icon: iconContacts }
   ]
   if (isAdmin.value) {
     list.push({
@@ -155,11 +169,25 @@ const menus = computed(() => {
 
 /* App 底部导航：用户管理收进“我的” */
 const tabs = [
+  { path: '/stats', label: '主页', icon: iconStats },
   { path: '/records', label: '记录', icon: iconRecords },
   { path: '/contacts', label: '对象', icon: iconContacts },
-  { path: '/stats', label: '统计', icon: iconStats },
   { path: '/me', label: '我的', icon: iconMe }
 ]
+
+/* 中间那个凸起的记账按钮：任何页面都能直接开记，不用先跳记录页 */
+const quickRecordOpen = ref(false)
+
+function openQuickRecord() {
+  if (role === 'viewer') {
+    return
+  }
+  quickRecordOpen.value = true
+}
+
+function onQuickSaved() {
+  window.dispatchEvent(new Event('gift:records-changed'))
+}
 
 const isTabPage = computed(() => tabs.some((t) => t.path === route.path))
 
@@ -558,6 +586,70 @@ function onLogout() {
 }
 
 .tab:active {
-  background: rgba(108, 92, 231, 0.09);
+  /* 按下就给同一形状的圆角反馈，避免出现方块高亮 */
+  background: linear-gradient(180deg, rgba(123, 92, 255, 0.16), rgba(46, 230, 200, 0.08));
+  color: var(--brand);
+}
+/* 中间凸起的记账按钮 */
+.tab-add {
+  flex: none;
+  width: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 0 0 4px;
+  border: none;
+  background: none;
+  font-family: inherit;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.tab-add .plus {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-top: -22px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--grad-brand);
+  box-shadow:
+    0 10px 24px -8px rgba(108, 92, 231, 0.7),
+    0 0 0 5px rgba(255, 255, 255, 0.96);
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
+}
+
+.tab-add:active .plus {
+  transform: scale(0.94);
+}
+
+.tab-add .tlabel {
+  font-size: 10.5px;
+  letter-spacing: 0.2px;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-add .plus {
+    animation: breathe 3.6s ease-in-out infinite;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 24px -8px rgba(108, 92, 231, 0.62),
+      0 0 0 5px rgba(255, 255, 255, 0.96);
+  }
+  50% {
+    box-shadow:
+      0 12px 30px -6px rgba(108, 92, 231, 0.78),
+      0 0 0 5px rgba(255, 255, 255, 0.96);
+  }
 }
 </style>

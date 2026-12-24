@@ -1,0 +1,345 @@
+<template>
+  <el-dialog
+    :model-value="modelValue"
+    :title="form.id ? '编辑记录' : '记一笔'"
+    width="480px"
+    @update:model-value="(v) => emit('update:modelValue', v)"
+    @open="onOpen"
+  >
+    <el-form :model="form" label-width="80px">
+      <el-form-item label="日期">
+        <el-date-picker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+      </el-form-item>
+      <el-form-item label="方向">
+        <el-radio-group v-model="form.direction">
+          <el-radio value="收到">收到</el-radio>
+          <el-radio value="送出">送出</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="事由">
+        <div class="reason-wrap">
+          <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
+          <div class="quick-reasons">
+            <button
+              v-for="r in reasonPresets"
+              :key="r"
+              type="button"
+              class="chip sm"
+              :class="{ on: form.reason === r }"
+              @click="form.reason = r"
+            >
+              {{ r }}
+            </button>
+          </div>
+        </div>
+      </el-form-item>
+      <el-form-item label="类型">
+        <el-select v-model="form.giftCategory" placeholder="选择类型" style="width: 100%">
+          <el-option label="现金" value="现金" />
+          <el-option label="实物" value="实物" />
+          <el-option label="烟酒" value="烟酒" />
+          <el-option label="请客" value="请客" />
+          <el-option label="其他" value="其他" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="金额">
+        <div class="amount-wrap">
+          <el-input-number
+            v-model="form.amount"
+            :precision="2"
+            :min="0"
+            style="width: 100%"
+            placeholder="不清楚可以留空"
+          />
+          <div class="quick-amounts">
+            <button v-for="v in amountPresets" :key="v" type="button" class="chip sm" @click="form.amount = v">
+              {{ v }}
+            </button>
+            <button
+              type="button"
+              class="chip sm ghost"
+              :class="{ on: form.amount == null }"
+              title="送的是物品、价钱不清楚时选这个"
+              @click="form.amount = null"
+            >
+              价格不详
+            </button>
+          </div>
+          <div v-if="form.amount == null" class="form-tip">
+            留空即记为“金额不详”，只记东西不记价，合计里不会算成 0 元
+          </div>
+        </div>
+      </el-form-item>
+      <el-form-item label="明细">
+        <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
+      </el-form-item>
+      <el-form-item label="往来对象">
+        <div class="pick-row">
+          <el-select
+            v-model="form.contactId"
+            class="pick-sel"
+            placeholder="搜姓名或地址，攒得再多也找得到"
+            filterable
+            remote
+            :remote-method="searchContacts"
+            :loading="contactLoading"
+          >
+            <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
+            <template #empty>
+              <div class="sel-empty">没找到就直接新建，不用离开这一笔</div>
+            </template>
+          </el-select>
+          <el-button class="pick-new" @click="openQuickContact">＋ 新建</el-button>
+        </div>
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="form.remark" type="textarea" :rows="2" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="emit('update:modelValue', false)">取消</el-button>
+      <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 记账当口就能补建档：对象常常是第一次往来 -->
+  <el-dialog v-model="newContactVisible" title="新建往来对象" width="400px" append-to-body class="quick-contact">
+    <el-form :model="newContact" label-width="60px">
+      <el-form-item label="姓名">
+        <el-input v-model="newContact.name" placeholder="如：张三" />
+      </el-form-item>
+      <el-form-item label="地址">
+        <el-input v-model="newContact.address" placeholder="如：幸福小区 3-2-501" />
+        <div class="form-tip">重名时必填，用来区分是哪一位</div>
+      </el-form-item>
+      <el-form-item label="备注">
+        <el-input v-model="newContact.remark" placeholder="选填，如：大舅" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="newContactVisible = false">取消</el-button>
+      <el-button type="primary" :loading="newContactSaving" @click="onSaveQuickContact">保存并选中</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { createRecord, updateRecord } from '../api/record'
+import { contactOptions, createContact } from '../api/contact'
+
+const props = defineProps({
+  modelValue: { type: Boolean, default: false },
+  /* 传了记录就是编辑，不传就是新记一笔 */
+  record: { type: Object, default: null },
+  defaultContactId: { type: [Number, String], default: null }
+})
+const emit = defineEmits(['update:modelValue', 'saved'])
+
+const saving = ref(false)
+const contacts = ref([])
+const contactLoading = ref(false)
+const contactKeyword = ref('')
+let contactTimer = null
+
+const amountPresets = [200, 300, 500, 800, 1000]
+/* 人情往来就那几件事，点一下比手打快 */
+const reasonPresets = ['结婚', '满月', '乔迁', '生日', '升学', '丧事', '请客', '过节']
+
+const form = reactive({
+  id: null,
+  contactId: null,
+  recordDate: '',
+  reason: '',
+  giftCategory: '',
+  amount: null,
+  giftContent: '',
+  direction: '收到',
+  remark: '',
+  version: null
+})
+
+function contactLabel(c) {
+  return c.address ? `${c.name} · ${c.address}` : c.name
+}
+
+/* 对象上千个时不能一次拉全量，输入关键字（姓名或地址）再远程检索 */
+async function searchContacts(kw) {
+  contactKeyword.value = kw || ''
+  if (contactTimer) clearTimeout(contactTimer)
+  contactLoading.value = true
+  contactTimer = setTimeout(async () => {
+    try {
+      contacts.value = await contactOptions(kw || '', 20)
+    } catch (e) {
+      contacts.value = []
+    } finally {
+      contactLoading.value = false
+    }
+  }, 220)
+}
+
+/* 记账基本都是当场记，日期默认今天 */
+function today() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+function onOpen() {
+  const base = {
+    id: null,
+    contactId: props.defaultContactId ? Number(props.defaultContactId) : null,
+    recordDate: today(),
+    reason: '',
+    giftCategory: '',
+    amount: null,
+    giftContent: '',
+    direction: '收到',
+    remark: '',
+    version: null
+  }
+  Object.assign(form, props.record ? { ...base, ...props.record } : base)
+  searchContacts('')
+}
+
+/* 记账时遇到新对象：就在这一笔里建档，姓名默认取刚才搜的词 */
+const newContactVisible = ref(false)
+const newContactSaving = ref(false)
+const newContact = reactive({ name: '', address: '', remark: '' })
+
+function openQuickContact() {
+  Object.assign(newContact, { name: contactKeyword.value || '', address: '', remark: '' })
+  newContactVisible.value = true
+}
+
+async function onSaveQuickContact() {
+  if (!newContact.name || !newContact.name.trim()) {
+    ElMessage.warning('请先填姓名')
+    return
+  }
+  newContactSaving.value = true
+  try {
+    const created = await createContact({
+      name: newContact.name.trim(),
+      address: newContact.address || '',
+      remark: newContact.remark || ''
+    })
+    contacts.value = [created, ...contacts.value.filter((c) => c.id !== created.id)]
+    form.contactId = created.id
+    newContactVisible.value = false
+    ElMessage.success(`已建档并选中「${created.name}」`)
+  } catch (e) {
+    // 同名未填地址、同名同地址等冲突由后端返回原因，拦截器已提示
+  } finally {
+    newContactSaving.value = false
+  }
+}
+
+async function onSave() {
+  if (!form.contactId) {
+    ElMessage.warning('请选择往来对象')
+    return
+  }
+  if (!form.recordDate) {
+    ElMessage.warning('请选择日期')
+    return
+  }
+  saving.value = true
+  try {
+    if (form.id) {
+      await updateRecord(form)
+    } else {
+      await createRecord(form)
+    }
+    ElMessage.success('保存成功')
+    emit('update:modelValue', false)
+    emit('saved')
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<style scoped>
+.reason-wrap,
+.amount-wrap {
+  width: 100%;
+}
+
+.quick-reasons,
+.quick-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.chip.sm {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.chip.sm:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.chip.sm.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.chip.ghost {
+  color: var(--ink-3);
+}
+
+.pick-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.pick-sel {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick-new {
+  flex: none;
+}
+
+.sel-empty {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.form-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  /* 手机上把新建并排放会把下拉挤窄，改成下拉满宽、按钮整行更好点 */
+  .pick-row {
+    flex-wrap: wrap;
+  }
+  .pick-sel {
+    flex: 1 1 100%;
+  }
+  .pick-new {
+    flex: 1 1 100%;
+  }
+}
+</style>

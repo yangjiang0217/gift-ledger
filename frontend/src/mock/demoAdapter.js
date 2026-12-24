@@ -301,7 +301,7 @@ function buildBackupSql(db) {
   lines.push('')
   db.records.forEach((r) => {
     lines.push(
-      `INSERT INTO gift_record (id,contact_id,record_date,reason,gift_category,amount,gift_content,direction,remark) VALUES (${r.id},${r.contactId},${sqlEscape(r.recordDate)},${sqlEscape(r.reason)},${sqlEscape(r.giftCategory)},${Number(r.amount).toFixed(2)},${sqlEscape(r.giftContent)},${sqlEscape(r.direction)},${sqlEscape(r.remark)});`
+      `INSERT INTO gift_record (id,contact_id,record_date,reason,gift_category,amount,gift_content,direction,remark) VALUES (${r.id},${r.contactId},${sqlEscape(r.recordDate)},${sqlEscape(r.reason)},${sqlEscape(r.giftCategory)},${r.amount == null ? 'NULL' : Number(r.amount).toFixed(2)},${sqlEscape(r.giftContent)},${sqlEscape(r.direction)},${sqlEscape(r.remark)});`
     )
   })
   return lines.join('\n')
@@ -346,11 +346,18 @@ function pageResult(db, params) {
 function overview(db) {
   let totalIn = 0
   let totalOut = 0
+  let unknown = 0
   db.records.forEach((r) => {
+    if (r.amount == null) unknown += 1
     if (r.direction === '收到') totalIn += Number(r.amount || 0)
     else totalOut += Number(r.amount || 0)
   })
-  return { totalCount: db.records.length, totalIn: round2(totalIn), totalOut: round2(totalOut) }
+  return {
+    totalCount: db.records.length,
+    totalIn: round2(totalIn),
+    totalOut: round2(totalOut),
+    unknownAmountCount: unknown
+  }
 }
 
 function byContact(db, params) {
@@ -499,7 +506,8 @@ function handle(config) {
       recordDate: body.recordDate,
       reason: body.reason || '',
       giftCategory: body.giftCategory || '',
-      amount: round2(body.amount || 0),
+      // 送实物常常不知道价钱，留空就是“金额不详”，不要当成 0 元
+      amount: body.amount == null || body.amount === '' ? null : round2(body.amount),
       giftContent: body.giftContent || '',
       direction: body.direction || '收到',
       remark: body.remark || ''
@@ -516,7 +524,12 @@ function handle(config) {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     const idx = db.records.findIndex((x) => x.id === Number(body.id))
     if (idx < 0) return fail(404, '记录不存在')
-    db.records[idx] = { ...db.records[idx], ...body, amount: round2(body.amount || 0), contactId: Number(body.contactId) }
+    db.records[idx] = {
+      ...db.records[idx],
+      ...body,
+      amount: body.amount == null || body.amount === '' ? null : round2(body.amount),
+      contactId: Number(body.contactId)
+    }
     saveDb(db)
     return ok(db.records[idx])
   }
@@ -537,7 +550,7 @@ function handle(config) {
       r.direction,
       r.reason,
       r.giftCategory,
-      Number(r.amount || 0),
+      r.amount == null ? '' : Number(r.amount),
       r.giftContent,
       r.remark
     ])

@@ -5,7 +5,7 @@ const routes = [
   {
     path: '/',
     component: () => import('../views/Layout.vue'),
-    redirect: '/records',
+    redirect: '/stats',
     children: [
       { path: 'records', name: 'Records', component: () => import('../views/Records.vue') },
       { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue') },

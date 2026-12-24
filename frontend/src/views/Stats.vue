@@ -2,8 +2,8 @@
   <div v-loading="loading" class="stats">
     <div class="page-head">
       <div>
-        <h2 class="page-title">统计汇总</h2>
-        <p class="page-sub">按当前全部记录汇总，不受筛选条件影响</p>
+        <h2 class="page-title">人情概览</h2>
+        <p class="page-sub">打开就能看家底：收了多少、送了多少、都花在哪类事上</p>
       </div>
     </div>
 
@@ -12,7 +12,7 @@
         <div class="kpi">
           <span class="label">记录总数</span>
           <span class="value num">{{ Math.round(cCount) }}<em>笔</em></span>
-          <span class="kpi-note">全部往来条目</span>
+          <span class="kpi-note">{{ unknownNote }}</span>
         </div>
         <div class="kpi">
           <span class="label">累计收到</span>
@@ -181,7 +181,7 @@ import { overview as fetchOverview, byContact, byMonth, byReason, byCategory } f
 import { contactOptions as fetchContactOptions } from '../api/contact'
 
 const loading = ref(false)
-const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0 })
+const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0, unknownAmountCount: 0 })
 const reasonStats = ref([])
 const categoryStats = ref([])
 const monthStats = ref([])
@@ -223,6 +223,12 @@ async function onPick(id) {
 function gotoRecords() {
   router.push({ path: '/records', query: { contactId: picked.value } })
 }
+
+/* 送实物不知道价钱时金额留空，这里说明金额合计没把它们算成 0 元 */
+const unknownNote = computed(() => {
+  const n = Number(overview.value.unknownAmountCount || 0)
+  return n > 0 ? `其中 ${n} 笔未填金额（实物）` : '全部往来条目'
+})
 
 const net = computed(() => Number(overview.value.totalIn || 0) - Number(overview.value.totalOut || 0))
 
@@ -308,7 +314,15 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  // 在别处（含手机中间记账按钮）记完一笔，主页数据跟着更新
+  window.addEventListener('gift:records-changed', load)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('gift:records-changed', load)
+})
 </script>
 
 <style scoped>
