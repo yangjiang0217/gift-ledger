@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue') },
@@ -15,8 +15,13 @@ const routes = [
   }
 ]
 
+// 同源部署（nginx 托管）用 history 模式，由 try_files 兜底；
+// 前后端分离、演示构建或静态托管到不支持重写的 CDN 时，用 hash 模式避免刷新 404
+const useHash = import.meta.env.VITE_API_BASE || import.meta.env.VITE_DEMO === '1'
+const history = useHash ? createWebHashHistory() : createWebHistory()
+
 const router = createRouter({
-  history: createWebHistory(),
+  history,
   routes
 })
 

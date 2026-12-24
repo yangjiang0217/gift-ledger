@@ -1,11 +1,18 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
+import { DEMO_MODE, createDemoAdapter } from '../mock/demoAdapter'
 
+// 默认同源 /api；静态资源与后端分离部署时用 VITE_API_BASE 指定完整地址
 const request = axios.create({
-  baseURL: '/api',
-  timeout: 15000
+  baseURL: import.meta.env.VITE_API_BASE || '/api',
+  timeout: 30000
 })
+
+// 演示构建（VITE_DEMO=1）时由浏览器内置数据层应答，不发起网络请求
+if (DEMO_MODE) {
+  request.defaults.adapter = createDemoAdapter()
+}
 
 request.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')

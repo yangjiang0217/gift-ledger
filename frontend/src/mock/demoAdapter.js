@@ -1,0 +1,576 @@
+/**
+ * 演示模式数据层（仅在 VITE_DEMO=1 构建时启用）
+ *
+ * 用途：静态托管（无后端）环境下，让界面可以完整点击、录入、统计、备份下载。
+ * 数据保存在浏览器 localStorage，刷新后保留；清理浏览器数据即恢复初始示例数据。
+ * 生产构建（默认）不启用，请求仍走真实后端 /api。
+ */
+
+export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
+
+const DB_KEY = 'gift_ledger_demo_db_v1'
+
+const DEMO_USERS = [
+  { id: 1, username: 'admin', password: 'admin123', realName: '管理员', role: 'admin' },
+  { id: 2, username: 'luru', password: 'luru123456', realName: '录入员小李', role: 'normal' },
+  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '只读小王', role: 'viewer' }
+]
+
+function seedDb() {
+  return {
+    contacts: [
+      { id: 1, name: '张三', phone: '13800001111', address: '', remark: '' },
+      { id: 2, name: '李四', phone: '13900002222', address: '', remark: '' },
+      { id: 3, name: '王五', phone: '13700003333', address: '', remark: '' },
+      { id: 4, name: '赵六', phone: '13600004444', address: '', remark: '' }
+    ],
+    records: [
+      { id: 5, contactId: 1, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '' },
+      { id: 4, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '' },
+      { id: 3, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '' },
+      { id: 2, contactId: 2, recordDate: '2026-11-18', reason: '满月', giftCategory: '现金', amount: 500, giftContent: '红包', direction: '送出', remark: '李四家孩子满月' },
+      { id: 1, contactId: 1, recordDate: '2026-11-02', reason: '结婚', giftCategory: '现金', amount: 800, giftContent: '红包', direction: '收到', remark: '张三结婚' }
+    ],
+    seq: { contact: 5, record: 6, user: 4 }
+  }
+}
+
+function loadDb() {
+  try {
+    const raw = localStorage.getItem(DB_KEY)
+    if (raw) {
+      const db = JSON.parse(raw)
+      if (db && Array.isArray(db.contacts) && Array.isArray(db.records)) return db
+    }
+  } catch (e) {
+    // 解析失败则重置为初始数据
+  }
+  const db = seedDb()
+  localStorage.setItem(DB_KEY, JSON.stringify(db))
+  return db
+}
+
+function saveDb(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db))
+}
+
+function currentUser() {
+  try {
+    const u = JSON.parse(localStorage.getItem('user') || '{}')
+    if (u && u.role) return u
+  } catch (e) {
+    // 忽略
+  }
+  return null
+}
+
+function contactName(db, id) {
+  const c = db.contacts.find((x) => x.id === Number(id))
+  return c ? c.name : ''
+}
+
+function refreshContactName(db) {
+  db.records.forEach((r) => {
+    r.contactName = contactName(db, r.contactId)
+  })
+}
+
+/* ---------------- zip / xlsx 打包（无第三方依赖） ---------------- */
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    t[n] = c >>> 0
+  }
+  return t
+})()
+
+function crc32(bytes) {
+  let c = 0xffffffff
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+const textEncoder = new TextEncoder()
+
+function toBytes(data) {
+  return typeof data === 'string' ? textEncoder.encode(data) : data
+}
+
+/** 以 store（不压缩）方式打包为 zip Blob，Windows 资源管理器与常见解压工具均可打开 */
+function buildZip(files) {
+  const parts = []
+  const central = []
+  let offset = 0
+  files.forEach((f) => {
+    const nameBytes = textEncoder.encode(f.name)
+    const data = toBytes(f.data)
+    const crc = crc32(data)
+    const local = new DataView(new ArrayBuffer(30))
+    local.setUint32(0, 0x04034b50, true)
+    local.setUint16(4, 20, true)
+    local.setUint16(6, 0x0800, true)
+    local.setUint16(8, 0, true)
+    local.setUint16(10, 0, true)
+    local.setUint16(12, 0x0021, true)
+    local.setUint32(14, crc, true)
+    local.setUint32(18, data.length, true)
+    local.setUint32(22, data.length, true)
+    local.setUint16(26, nameBytes.length, true)
+    parts.push(new Uint8Array(local.buffer), nameBytes, data)
+
+    const cd = new DataView(new ArrayBuffer(46))
+    cd.setUint32(0, 0x02014b50, true)
+    cd.setUint16(4, 20, true)
+    cd.setUint16(6, 20, true)
+    cd.setUint16(8, 0x0800, true)
+    cd.setUint16(10, 0, true)
+    cd.setUint16(12, 0, true)
+    cd.setUint16(14, 0x0021, true)
+    cd.setUint32(16, crc, true)
+    cd.setUint32(20, data.length, true)
+    cd.setUint32(24, data.length, true)
+    cd.setUint16(28, nameBytes.length, true)
+    cd.setUint32(42, offset, true)
+    central.push(new Uint8Array(cd.buffer), nameBytes)
+
+    offset += 30 + nameBytes.length + data.length
+  })
+  const centralSize = central.reduce((sum, x) => sum + x.length, 0)
+  const end = new DataView(new ArrayBuffer(22))
+  end.setUint32(0, 0x06054b50, true)
+  end.setUint16(8, files.length, true)
+  end.setUint16(10, files.length, true)
+  end.setUint32(12, centralSize, true)
+  end.setUint32(16, offset, true)
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' })
+}
+
+function xmlEscape(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function colName(i) {
+  let s = ''
+  let n = i
+  while (n >= 0) {
+    s = String.fromCharCode(65 + (n % 26)) + s
+    n = Math.floor(n / 26) - 1
+  }
+  return s
+}
+
+/** 生成最小可用 xlsx（inlineStr 单元格），Excel / WPS 可直接打开 */
+function buildXlsx(header, rows) {
+  const cell = (ref, value) => {
+    if (value == null || value === '') return ''
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return `<c r="${ref}"><v>${value}</v></c>`
+    }
+    return `<c r="${ref}" t="inlineStr"><is><t>${xmlEscape(value)}</t></is></c>`
+  }
+  const headRow = `<row r="1">${header.map((h, i) => cell(`${colName(i)}1`, h)).join('')}</row>`
+  const bodyRows = rows
+    .map((r, ri) => {
+      const n = ri + 2
+      return `<row r="${n}">${r.map((v, ci) => cell(`${colName(ci)}${n}`, v)).join('')}</row>`
+    })
+    .join('')
+  const sheet =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+    headRow +
+    bodyRows +
+    '</sheetData></worksheet>'
+  const files = [
+    {
+      name: '[Content_Types].xml',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '</Types>'
+    },
+    {
+      name: '_rels/.rels',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>'
+    },
+    {
+      name: 'xl/workbook.xml',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="人情记录" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '</Relationships>'
+    },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet }
+  ]
+  return buildZip(files)
+}
+
+function sqlEscape(v) {
+  if (v == null) return 'NULL'
+  return `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`
+}
+
+function buildBackupSql(db) {
+  const lines = []
+  lines.push('-- 人情账本演示实例数据导出')
+  lines.push(`-- 导出时间：${new Date().toISOString()}`)
+  lines.push('-- 说明：本文件由前端演示模式生成，结构与生产环境 mysqldump 导出一致（含建表与数据）。')
+  lines.push('')
+  lines.push('SET NAMES utf8mb4;')
+  lines.push('CREATE TABLE IF NOT EXISTS contact (')
+  lines.push('  id BIGINT PRIMARY KEY AUTO_INCREMENT,')
+  lines.push('  name VARCHAR(50) NOT NULL,')
+  lines.push('  phone VARCHAR(30),')
+  lines.push('  address VARCHAR(200),')
+  lines.push('  remark VARCHAR(500),')
+  lines.push('  created_at DATETIME, updated_at DATETIME')
+  lines.push(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
+  lines.push('')
+  db.contacts.forEach((c) => {
+    lines.push(
+      `INSERT INTO contact (id,name,phone,address,remark) VALUES (${c.id},${sqlEscape(c.name)},${sqlEscape(c.phone)},${sqlEscape(c.address)},${sqlEscape(c.remark)});`
+    )
+  })
+  lines.push('')
+  lines.push('CREATE TABLE IF NOT EXISTS gift_record (')
+  lines.push('  id BIGINT PRIMARY KEY AUTO_INCREMENT,')
+  lines.push('  contact_id BIGINT NOT NULL,')
+  lines.push('  record_date DATE NOT NULL,')
+  lines.push('  reason VARCHAR(50), gift_category VARCHAR(30),')
+  lines.push('  amount DECIMAL(12,2), gift_content VARCHAR(200),')
+  lines.push('  direction VARCHAR(10), remark VARCHAR(500),')
+  lines.push('  creator_id BIGINT, version INT DEFAULT 0,')
+  lines.push('  created_at DATETIME, updated_at DATETIME')
+  lines.push(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;')
+  lines.push('')
+  db.records.forEach((r) => {
+    lines.push(
+      `INSERT INTO gift_record (id,contact_id,record_date,reason,gift_category,amount,gift_content,direction,remark) VALUES (${r.id},${r.contactId},${sqlEscape(r.recordDate)},${sqlEscape(r.reason)},${sqlEscape(r.giftCategory)},${Number(r.amount).toFixed(2)},${sqlEscape(r.giftContent)},${sqlEscape(r.direction)},${sqlEscape(r.remark)});`
+    )
+  })
+  return lines.join('\n')
+}
+
+/* ---------------- 业务处理 ---------------- */
+
+function round2(n) {
+  return Math.round(Number(n) * 100) / 100
+}
+
+function pageResult(db, params) {
+  let rows = db.records.slice()
+  const keyword = (params.keyword || '').trim()
+  if (keyword) {
+    rows = rows.filter(
+      (r) =>
+        (r.reason || '').includes(keyword) ||
+        (r.giftContent || '').includes(keyword) ||
+        (r.remark || '').includes(keyword) ||
+        contactName(db, r.contactId).includes(keyword)
+    )
+  }
+  if (params.direction) rows = rows.filter((r) => r.direction === params.direction)
+  if (params.contactId) rows = rows.filter((r) => Number(r.contactId) === Number(params.contactId))
+  if (params.startDate) rows = rows.filter((r) => r.recordDate >= params.startDate)
+  if (params.endDate) rows = rows.filter((r) => r.recordDate <= params.endDate)
+  rows.sort((a, b) => (a.recordDate === b.recordDate ? b.id - a.id : a.recordDate < b.recordDate ? 1 : -1))
+  const pageNum = Number(params.pageNum || 1)
+  const pageSize = Number(params.pageSize || 20)
+  const total = rows.length
+  const start = (pageNum - 1) * pageSize
+  const records = rows.slice(start, start + pageSize).map((r) => ({ ...r, contactName: contactName(db, r.contactId) }))
+  return { records, total, pageNum, pageSize }
+}
+
+function overview(db) {
+  let totalIn = 0
+  let totalOut = 0
+  db.records.forEach((r) => {
+    if (r.direction === '收到') totalIn += Number(r.amount || 0)
+    else totalOut += Number(r.amount || 0)
+  })
+  return { totalCount: db.records.length, totalIn: round2(totalIn), totalOut: round2(totalOut) }
+}
+
+function byContact(db) {
+  const map = new Map()
+  db.records.forEach((r) => {
+    const key = Number(r.contactId)
+    if (!map.has(key)) {
+      map.set(key, { contactId: key, contactName: contactName(db, key), count: 0, totalIn: 0, totalOut: 0 })
+    }
+    const item = map.get(key)
+    item.count += 1
+    if (r.direction === '收到') item.totalIn = round2(item.totalIn + Number(r.amount || 0))
+    else item.totalOut = round2(item.totalOut + Number(r.amount || 0))
+  })
+  return Array.from(map.values())
+}
+
+function byMonth(db) {
+  const map = new Map()
+  db.records.forEach((r) => {
+    const key = String(r.recordDate || '').slice(0, 7)
+    if (!map.has(key)) map.set(key, { month: key, count: 0, totalIn: 0, totalOut: 0 })
+    const item = map.get(key)
+    item.count += 1
+    if (r.direction === '收到') item.totalIn = round2(item.totalIn + Number(r.amount || 0))
+    else item.totalOut = round2(item.totalOut + Number(r.amount || 0))
+  })
+  return Array.from(map.values()).sort((a, b) => (a.month < b.month ? -1 : 1))
+}
+
+const ok = (data) => ({ code: 200, message: 'success', data })
+const fail = (code, message) => ({ code, message, data: null })
+
+function handle(config) {
+  const method = (config.method || 'get').toLowerCase()
+  let url = String(config.url || '')
+  if (url.startsWith('/api')) url = url.slice(4)
+  if (!url.startsWith('/')) url = '/' + url
+  const params = config.params || {}
+  let body = {}
+  if (config.data != null) {
+    if (typeof config.data === 'string') {
+      try {
+        body = JSON.parse(config.data)
+      } catch (e) {
+        body = {}
+      }
+    } else {
+      body = config.data
+    }
+  }
+  const db = loadDb()
+  refreshContactName(db)
+  const user = currentUser()
+  const isViewer = user && user.role === 'viewer'
+  const isAdmin = user && user.role === 'admin'
+
+  // 登录
+  if (url === '/auth/login' && method === 'post') {
+    const u = DEMO_USERS.find((x) => x.username === body.username)
+    if (!u || u.password !== body.password) return fail(401, '账号或密码错误')
+    return ok({
+      token: `demo-token-${u.id}`,
+      userId: u.id,
+      username: u.username,
+      realName: u.realName,
+      role: u.role
+    })
+  }
+  if (url === '/auth/me' && method === 'get') {
+    if (!user) return fail(401, '未登录或登录已过期')
+    return ok(user)
+  }
+
+  // 记录
+  if (url === '/records' && method === 'get') return ok(pageResult(db, params))
+  if (url === '/records' && method === 'post') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    if (!body.contactId) return fail(400, '请选择往来对象')
+    const id = db.seq.record++
+    const row = {
+      id,
+      contactId: Number(body.contactId),
+      recordDate: body.recordDate,
+      reason: body.reason || '',
+      giftCategory: body.giftCategory || '',
+      amount: round2(body.amount || 0),
+      giftContent: body.giftContent || '',
+      direction: body.direction || '收到',
+      remark: body.remark || ''
+    }
+    db.records.unshift(row)
+    saveDb(db)
+    return ok({ ...row, contactName: contactName(db, row.contactId) })
+  }
+  if (url === '/records' && method === 'put') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    const idx = db.records.findIndex((x) => x.id === Number(body.id))
+    if (idx < 0) return fail(404, '记录不存在')
+    db.records[idx] = { ...db.records[idx], ...body, amount: round2(body.amount || 0), contactId: Number(body.contactId) }
+    saveDb(db)
+    return ok(db.records[idx])
+  }
+  if (/^\/records\/\d+$/.test(url) && method === 'delete') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    const id = Number(url.split('/')[2])
+    db.records = db.records.filter((x) => x.id !== id)
+    saveDb(db)
+    return ok(null)
+  }
+  if (url === '/records/export' && method === 'get') {
+    const all = pageResult(db, { ...params, pageNum: 1, pageSize: 100000 })
+    const header = ['日期', '往来对象', '方向', '事由', '类型', '金额', '明细', '备注']
+    const rows = all.records.map((r) => [
+      r.recordDate,
+      r.contactName || contactName(db, r.contactId),
+      r.direction,
+      r.reason,
+      r.giftCategory,
+      Number(r.amount || 0),
+      r.giftContent,
+      r.remark
+    ])
+    return { blob: buildXlsx(header, rows) }
+  }
+
+  // 往来对象
+  if (url === '/contacts' && method === 'get') {
+    const keyword = (params.keyword || '').trim()
+    const list = db.contacts
+      .filter((c) => !keyword || c.name.includes(keyword) || String(c.phone || '').includes(keyword))
+      .map((c) => ({ ...c }))
+    return ok(list)
+  }
+  if (url === '/contacts' && method === 'post') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    if (!body.name) return fail(400, '请填写姓名')
+    const row = { id: db.seq.contact++, name: body.name, phone: body.phone || '', address: body.address || '', remark: body.remark || '' }
+    db.contacts.push(row)
+    saveDb(db)
+    return ok(row)
+  }
+  if (url === '/contacts' && method === 'put') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    const idx = db.contacts.findIndex((x) => x.id === Number(body.id))
+    if (idx < 0) return fail(404, '往来对象不存在')
+    const used = db.records.some((r) => Number(r.contactId) === Number(body.id))
+    db.contacts[idx] = { ...db.contacts[idx], ...body }
+    saveDb(db)
+    return ok({ ...db.contacts[idx], used })
+  }
+  if (/^\/contacts\/\d+$/.test(url) && method === 'delete') {
+    if (isViewer) return fail(403, '只读用户无权执行该操作')
+    const id = Number(url.split('/')[2])
+    if (db.records.some((r) => Number(r.contactId) === id)) return fail(400, '该对象已有往来记录，不能删除')
+    db.contacts = db.contacts.filter((x) => x.id !== id)
+    saveDb(db)
+    return ok(null)
+  }
+
+  // 统计
+  if (url === '/stats/overview') return ok(overview(db))
+  if (url === '/stats/by-contact') return ok(byContact(db))
+  if (url === '/stats/by-month') return ok(byMonth(db))
+
+  // 用户
+  if (url === '/users' && method === 'get') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    return ok(DEMO_USERS.map((u) => ({ id: u.id, username: u.username, realName: u.realName, role: u.role })))
+  }
+  if (url === '/users' && method === 'post') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    if (!body.username) return fail(400, '请填写账号')
+    const exists = DEMO_USERS.some((u) => u.username === body.username)
+    if (exists) return fail(400, '账号已存在')
+    const row = {
+      id: DEMO_USERS.length + 1,
+      username: body.username,
+      password: body.password || '',
+      realName: body.realName || '',
+      role: body.role || 'normal'
+    }
+    DEMO_USERS.push(row)
+    return ok({ id: row.id, username: row.username, realName: row.realName, role: row.role })
+  }
+  if (url === '/users' && method === 'put') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    const u = DEMO_USERS.find((x) => x.id === Number(body.id))
+    if (!u) return fail(404, '用户不存在')
+    if (body.realName != null) u.realName = body.realName
+    if (body.role) u.role = body.role
+    if (body.password) u.password = body.password
+    return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role })
+  }
+  if (/^\/users\/\d+$/.test(url) && method === 'delete') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    const id = Number(url.split('/')[2])
+    if (id === 1) return fail(400, '内置管理员账号不可删除')
+    const idx = DEMO_USERS.findIndex((x) => x.id === id)
+    if (idx >= 0) DEMO_USERS.splice(idx, 1)
+    return ok(null)
+  }
+
+  // 备份下载
+  if (url === '/backup/download' && method === 'get') {
+    if (!isAdmin) return fail(403, '无权执行该操作')
+    const stamp = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const ts = `${stamp.getFullYear()}${pad(stamp.getMonth() + 1)}${pad(stamp.getDate())}_${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`
+    const manifest = [
+      '人情账本 备份包（演示实例）',
+      `生成时间：${stamp.toLocaleString('zh-CN')}`,
+      '数据库：gift_ledger',
+      '应用版本：1.0.0',
+      '',
+      '文件清单：',
+      'db/gift_ledger.sql        数据库结构与数据导出',
+      'config/nginx.conf         对外服务配置（生产环境备份包含证书与 .env）',
+      'manifest.txt              本清单文件'
+    ].join('\n')
+    const nginxConf = [
+      '# 生产环境对外服务配置（节选）',
+      'server {',
+      '    listen 60020 ssl;',
+      '    server_name _;',
+      '    ssl_certificate     /etc/nginx/cert/server.crt;',
+      '    ssl_certificate_key /etc/nginx/cert/server.key;',
+      '    location / { root /usr/share/nginx/html; try_files $uri $uri/ /index.html; }',
+      '    location /api/ { proxy_pass http://backend:8080; }',
+      '}'
+    ].join('\n')
+    const zip = buildZip([
+      { name: 'db/gift_ledger.sql', data: buildBackupSql(db) },
+      { name: 'config/nginx.conf', data: nginxConf },
+      { name: 'manifest.txt', data: manifest }
+    ])
+    return { blob: zip }
+  }
+
+  return fail(404, '接口不存在')
+}
+
+export function createDemoAdapter() {
+  return (config) =>
+    new Promise((resolve, reject) => {
+      setTimeout(() => {
+        let result
+        try {
+          result = handle(config)
+        } catch (e) {
+          reject(Object.assign(new Error('演示数据处理失败'), { config }))
+          return
+        }
+        if (result.blob) {
+          resolve({ data: result.blob, status: 200, statusText: 'OK', headers: {}, config })
+          return
+        }
+        resolve({ data: result, status: 200, statusText: 'OK', headers: {}, config })
+      }, 160)
+    })
+}
