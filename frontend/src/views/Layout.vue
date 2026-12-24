@@ -645,9 +645,10 @@ function onLogout() {
   position: absolute;
   left: 50%;
   bottom: -5px;
-  width: 58px;
-  height: 72px;
-  border-radius: 21px;
+  /* 比按钮高出一截，把按钮整个圆顶都兜进来，两侧也留够余量 */
+  width: 60px;
+  height: 88px;
+  border-radius: 25px;
   background: rgba(255, 255, 255, 0.97);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
