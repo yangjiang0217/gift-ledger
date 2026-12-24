@@ -30,6 +30,11 @@ public class AuthServiceImpl implements AuthService {
             throw new BizException(401, "账号或密码错误");
         }
 
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            // 账号停用后不再签发 token，旧 token 由鉴权拦截器拦下
+            throw new BizException(403, "账号已停用，请联系管理员");
+        }
+
         String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole());
 
         LoginResponse resp = new LoginResponse();

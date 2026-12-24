@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS sys_user (
   real_name     VARCHAR(50)  COMMENT '真实姓名',
   role          VARCHAR(20)  NOT NULL DEFAULT 'normal'
                 COMMENT '角色：admin 管理员 / normal 录入用户 / viewer 只读用户',
+  status        TINYINT      NOT NULL DEFAULT 1
+                COMMENT '状态：1 启用 / 0 停用。用户只停用不删除，停用后不能登录',
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户表';

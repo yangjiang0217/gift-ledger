@@ -34,9 +34,10 @@ public class UserController {
         return Result.ok();
     }
 
-    @DeleteMapping("/{id}")
-    public Result<Void> delete(@PathVariable Long id) {
-        sysUserService.delete(id);
+    /** 用户只停用、不删除：status 传 0 停用，传 1 恢复启用 */
+    @PutMapping("/{id}/status")
+    public Result<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
+        sysUserService.changeStatus(id, status);
         return Result.ok();
     }
 }

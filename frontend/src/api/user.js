@@ -3,4 +3,5 @@ import request from './request'
 export const listUsers = () => request.get('/users')
 export const createUser = (data) => request.post('/users', data)
 export const updateUser = (data) => request.put('/users', data)
-export const deleteUser = (id) => request.delete(`/users/${id}`)
+// 用户不删除，只停用/恢复：status 0 停用、1 启用
+export const changeUserStatus = (id, status) => request.put(`/users/${id}/status`, null, { params: { status } })

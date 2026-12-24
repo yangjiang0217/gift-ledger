@@ -29,6 +29,9 @@ public class SysUser {
     /** 角色：admin 管理员 / normal 录入用户 / viewer 只读用户 */
     private String role;
 
+    /** 状态：1 启用 / 0 停用。用户只停用不删除，停用后不能登录 */
+    private Integer status;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

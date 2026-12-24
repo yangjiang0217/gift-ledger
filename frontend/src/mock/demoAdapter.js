@@ -8,12 +8,14 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v5'
+const DB_KEY = 'gift_ledger_demo_db_v6'
 
-const DEMO_USERS = [
-  { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin' },
-  { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal' },
-  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer' }
+// 初始账号：演示时小姨先处于停用状态，方便看停用后的样子
+const DEFAULT_USERS = [
+  { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin', status: 1 },
+  { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal', status: 1 },
+  // 小姨这个账号先停用，进来就能看到停用状态长什么样
+  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 0 }
 ]
 
 function seedDb() {
@@ -38,6 +40,8 @@ function seedDb() {
       { id: 2, contactId: 3, recordDate: '2025-10-01', reason: '过节', giftCategory: '礼品', amount: 300, giftContent: '大闸蟹券', direction: '收到', remark: '' },
       { id: 1, contactId: 5, recordDate: '2025-05-20', reason: '结婚', giftCategory: '现金', amount: 600, giftContent: '红包', direction: '送出', remark: '赵六结婚' }
     ],
+    // 账号跟着库一起存，停用状态刷新后还在
+    users: DEFAULT_USERS.map((u) => ({ ...u })),
     seq: { contact: 6, record: 15, user: 4 }
   }
 }
@@ -497,8 +501,9 @@ function handle(config) {
 
   // 登录
   if (url === '/auth/login' && method === 'post') {
-    const u = DEMO_USERS.find((x) => x.username === body.username)
+    const u = db.users.find((x) => x.username === body.username)
     if (!u || u.password !== body.password) return fail(401, '账号或密码错误')
+    if (u.status === 0) return fail(403, '账号已停用，请联系管理员')
     return ok({
       token: `demo-token-${u.id}`,
       userId: u.id,
@@ -660,38 +665,48 @@ function handle(config) {
   // 用户
   if (url === '/users' && method === 'get') {
     if (!isAdmin) return fail(403, '无权执行该操作')
-    return ok(DEMO_USERS.map((u) => ({ id: u.id, username: u.username, realName: u.realName, role: u.role })))
+    return ok(db.users.map((u) => ({ id: u.id, username: u.username, realName: u.realName, role: u.role, status: u.status })))
   }
   if (url === '/users' && method === 'post') {
     if (!isAdmin) return fail(403, '无权执行该操作')
     if (!body.username) return fail(400, '请填写账号')
-    const exists = DEMO_USERS.some((u) => u.username === body.username)
+    const exists = db.users.some((u) => u.username === body.username)
     if (exists) return fail(400, '账号已存在')
     const row = {
-      id: DEMO_USERS.length + 1,
+      id: db.seq.user++,
       username: body.username,
       password: body.password || '',
       realName: body.realName || '',
-      role: body.role || 'normal'
+      role: body.role || 'normal',
+      status: 1
     }
-    DEMO_USERS.push(row)
-    return ok({ id: row.id, username: row.username, realName: row.realName, role: row.role })
+    db.users.push(row)
+    saveDb(db)
+    return ok({ id: row.id, username: row.username, realName: row.realName, role: row.role, status: row.status })
   }
   if (url === '/users' && method === 'put') {
     if (!isAdmin) return fail(403, '无权执行该操作')
-    const u = DEMO_USERS.find((x) => x.id === Number(body.id))
+    const u = db.users.find((x) => x.id === Number(body.id))
     if (!u) return fail(404, '用户不存在')
     if (body.realName != null) u.realName = body.realName
     if (body.role) u.role = body.role
     if (body.password) u.password = body.password
     return ok({ id: u.id, username: u.username, realName: u.realName, role: u.role })
   }
-  if (/^\/users\/\d+$/.test(url) && method === 'delete') {
+  // 用户只停用不删除：PUT /users/{id}/status?status=0|1
+  if (/^\/users\/\d+\/status$/.test(url) && method === 'put') {
     if (!isAdmin) return fail(403, '无权执行该操作')
     const id = Number(url.split('/')[2])
-    if (id === 1) return fail(400, '内置管理员账号不可删除')
-    const idx = DEMO_USERS.findIndex((x) => x.id === id)
-    if (idx >= 0) DEMO_USERS.splice(idx, 1)
+    const status = Number(params.status)
+    if (status !== 0 && status !== 1) return fail(400, '状态值不合法')
+    if (id === user.userId && status === 0) return fail(400, '不能停用当前登录账号')
+    const u = db.users.find((x) => x.id === id)
+    if (!u) return fail(404, '用户不存在')
+    if (status === 0 && u.role === 'admin' && db.users.filter((x) => x.role === 'admin' && x.status === 1).length <= 1) {
+      return fail(400, '至少保留一个启用状态的管理员')
+    }
+    u.status = status
+    saveDb(db)
     return ok(null)
   }
 

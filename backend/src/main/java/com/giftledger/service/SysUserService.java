@@ -67,20 +67,30 @@ public class SysUserService {
         sysUserMapper.updateById(exist);
     }
 
-    public void delete(Long id) {
+    /**
+     * 用户只停用、不删除，历史记录仍挂在该账号名下
+     */
+    public void changeStatus(Long id, Integer status) {
         CurrentUser admin = PermissionGuard.requireAdmin();
-        if (admin.getUserId().equals(id)) {
-            throw new BizException("不能删除当前登录账号");
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BizException("状态值不合法");
+        }
+        if (admin.getUserId().equals(id) && status == 0) {
+            throw new BizException("不能停用当前登录账号");
         }
         SysUser exist = sysUserMapper.selectById(id);
         if (exist == null) {
             throw new BizException("用户不存在");
         }
-        long adminCount = sysUserMapper.selectCount(
-                new LambdaQueryWrapper<SysUser>().eq(SysUser::getRole, "admin"));
-        if ("admin".equals(exist.getRole()) && adminCount <= 1) {
-            throw new BizException("至少保留一个管理员");
+        if (status == 0 && "admin".equals(exist.getRole())) {
+            Long enabledAdmins = sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()
+                    .eq(SysUser::getRole, "admin")
+                    .eq(SysUser::getStatus, 1));
+            if (enabledAdmins == null || enabledAdmins <= 1) {
+                throw new BizException("至少保留一个启用状态的管理员");
+            }
         }
-        sysUserMapper.deleteById(id);
+        exist.setStatus(status);
+        sysUserMapper.updateById(exist);
     }
 }

@@ -34,10 +34,27 @@
           <span class="account num">{{ row.username }}</span>
         </div>
         <span class="badge" :class="row.role">{{ roleText(row.role) }}</span>
+        <span class="state" :class="row.status === 0 ? 'off' : 'on'">
+          {{ row.status === 0 ? '已停用' : '启用中' }}
+        </span>
         <div class="ops">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button link type="danger" :disabled="row.id === currentUserId" @click="onDelete(row)">
-            删除
+          <el-button
+            v-if="row.status === 0"
+            link
+            type="success"
+            @click="onToggleStatus(row, 1)"
+          >
+            启用
+          </el-button>
+          <el-button
+            v-else
+            link
+            type="danger"
+            :disabled="row.id === currentUserId"
+            @click="onToggleStatus(row, 0)"
+          >
+            停用
           </el-button>
         </div>
       </div>
@@ -80,7 +97,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listUsers, createUser, updateUser, deleteUser } from '../api/user'
+import { listUsers, createUser, updateUser, changeUserStatus } from '../api/user'
 
 const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
 const currentUserId = currentUser.userId
@@ -136,14 +153,17 @@ async function onSave() {
   }
 }
 
-async function onDelete(row) {
+async function onToggleStatus(row, status) {
+  const disabling = status === 0
   await ElMessageBox.confirm(
-    `确定删除用户「${row.username}」吗？该账号将立即无法登录。`,
-    '删除用户',
-    { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '取消' }
+    disabling
+      ? `确定停用「${row.realName || row.username}」吗？停用后这个账号立刻登录不了，之前记的往来记录都还在，随时可以恢复启用。`
+      : `确定恢复启用「${row.realName || row.username}」吗？恢复后可以正常登录使用。`,
+    disabling ? '停用账号' : '启用账号',
+    { type: 'warning', confirmButtonText: disabling ? '确定停用' : '确定启用', cancelButtonText: '取消' }
   )
-  await deleteUser(row.id)
-  ElMessage.success('已删除')
+  await changeUserStatus(row.id, status)
+  ElMessage.success(disabling ? '已停用' : '已启用')
   load()
 }
 
@@ -168,6 +188,23 @@ onMounted(load)
 
 .role-item .desc {
   color: var(--ink-3);
+}
+
+.state {
+  flex: none;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.state.on {
+  color: #0f9d7a;
+  background: rgba(46, 230, 200, 0.14);
+}
+
+.state.off {
+  color: var(--ink-3);
+  background: rgba(155, 150, 184, 0.14);
 }
 
 .badge {

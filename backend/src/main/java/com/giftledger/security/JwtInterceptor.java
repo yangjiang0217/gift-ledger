@@ -1,6 +1,8 @@
 package com.giftledger.security;
 
 import com.giftledger.common.BizException;
+import com.giftledger.entity.SysUser;
+import com.giftledger.mapper.SysUserMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +20,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class JwtInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
+    private final SysUserMapper sysUserMapper;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -35,6 +38,11 @@ public class JwtInterceptor implements HandlerInterceptor {
             Long userId = Long.valueOf(claims.getSubject());
             String username = claims.get("username", String.class);
             String role = claims.get("role", String.class);
+            // 停用要立刻生效：每次请求核一下账号还在不在、是不是启用状态
+            SysUser user = sysUserMapper.selectById(userId);
+            if (user == null || (user.getStatus() != null && user.getStatus() == 0)) {
+                throw new BizException(401, "账号已停用，请联系管理员");
+            }
             UserContext.set(new CurrentUser(userId, username, role));
             return true;
         } catch (JwtException | IllegalArgumentException e) {
