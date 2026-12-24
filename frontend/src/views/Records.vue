@@ -15,6 +15,12 @@
       </div>
     </div>
 
+    <!-- 人情和借还是两套账，顶部一个开关就能来回切 -->
+    <div class="kind-tabs">
+      <button type="button" class="on">人情往来</button>
+      <button type="button" @click="goDebts">借还</button>
+    </div>
+
     <div class="panel filters">
       <el-input
         v-model="query.keyword"
@@ -223,14 +229,19 @@
     <!-- 拿纸本核对：按当前筛选条件编号，看“第几条到第几条”的小计 -->
     <RecordRangeCheck
       v-model="rangeVisible"
-      :filter="{ keyword: query.keyword, direction: query.direction, contactId: query.contactId }"
+      :filter="{
+        keyword: query.keyword,
+        direction: query.direction,
+        contactId: query.contactId,
+        recordKind: query.recordKind
+      }"
     />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, changeRecordStatus } from '../api/record'
@@ -241,6 +252,7 @@ import RecordDialog from '../components/RecordDialog.vue'
 import RecordRangeCheck from '../components/RecordRangeCheck.vue'
 
 const route = useRoute()
+const router = useRouter()
 const user = JSON.parse(localStorage.getItem('user') || '{}')
 const writable = computed(() => user.role !== 'viewer')
 
@@ -254,6 +266,8 @@ const query = reactive({
   keyword: '',
   direction: '',
   contactId: null,
+  // 这一页只管人情往来，借还在自己的页面
+  recordKind: 'gift',
   // 记录不删除只作废，默认只看正常的
   includeVoided: false
 })
@@ -325,6 +339,10 @@ function resetQuery() {
   query.pageNum = 1
 }
 
+function goDebts() {
+  router.push('/debts')
+}
+
 function openEdit(row) {
   editing.value = { ...row }
   dialogVisible.value = true
@@ -388,6 +406,35 @@ onUnmounted(() => {
 .head-ops {
   display: flex;
   gap: 8px;
+}
+
+.kind-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  background: var(--brand-soft);
+  border-radius: 12px;
+  max-width: 260px;
+}
+
+.kind-tabs button {
+  flex: 1;
+  padding: 7px 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.kind-tabs button.on {
+  background: #fff;
+  color: var(--brand);
+  box-shadow: 0 4px 12px -6px rgba(108, 92, 231, 0.45);
 }
 
 /* 筛选区 */

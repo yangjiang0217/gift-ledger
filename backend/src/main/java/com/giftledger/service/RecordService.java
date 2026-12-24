@@ -55,6 +55,7 @@ public class RecordService {
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
         record.setId(null);
+        normalizeKind(record);
         record.setCreatorId(user.getUserId());
         record.setStatus(1);
         record.setVersion(0);
@@ -77,6 +78,7 @@ public class RecordService {
         }
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
+        normalizeKind(record);
         // 乐观锁由 MyBatis-Plus 按 version 校验
         int rows = recordMapper.updateById(record);
         if (rows == 0) {
@@ -186,6 +188,8 @@ public class RecordService {
             vo.setRecordDate(r.getRecordDate() == null ? "" : r.getRecordDate().toString());
             vo.setContactName(r.getContactName());
             vo.setContactAddress(r.getContactAddress());
+            vo.setRecordKind(KIND_DEBT.equals(r.getRecordKind()) ? "借还" : "人情");
+            vo.setDebtSubType(KIND_DEBT.equals(r.getRecordKind()) ? debtLabel(r.getDebtSubType()) : "");
             vo.setDirection(r.getDirection());
             vo.setReason(r.getReason());
             vo.setGiftCategory(r.getGiftCategory());
@@ -194,8 +198,34 @@ public class RecordService {
             vo.setRemark(r.getRemark());
             list.add(vo);
         }
-        opLogService.record(OpLogService.RECORD_EXPORT, "RECORD", null, "导出往来记录 " + list.size() + " 条");
+        String kindText = KIND_DEBT.equals(query.getRecordKind()) ? "借还" : (KIND_GIFT.equals(query.getRecordKind()) ? "人情" : "往来");
+        opLogService.record(OpLogService.RECORD_EXPORT, "RECORD", null, "导出" + kindText + "记录 " + list.size() + " 条");
         return list;
+    }
+
+    /** 人情要方向、借还不要方向；两类字段各自清空，免得脏数据混进统计 */
+    private void normalizeKind(GiftRecord record) {
+        String kind = StringUtils.hasText(record.getRecordKind()) ? record.getRecordKind() : KIND_GIFT;
+        if (KIND_DEBT.equals(kind)) {
+            if (!DEBT_SUB_TYPES.contains(record.getDebtSubType())) {
+                throw new BizException("请选择借还类型");
+            }
+            if (record.getAmount() == null) {
+                throw new BizException("借还记录要填金额");
+            }
+            record.setRecordKind(KIND_DEBT);
+            // 借还没有“收到/送出”，方向留空，统计按子类型算
+            record.setDirection(null);
+            record.setGiftCategory(null);
+            record.setReason(null);
+            record.setGiftContent(null);
+        } else {
+            if (!"收到".equals(record.getDirection()) && !"送出".equals(record.getDirection())) {
+                throw new BizException("请选择方向（收到/送出）");
+            }
+            record.setRecordKind(KIND_GIFT);
+            record.setDebtSubType(null);
+        }
     }
 
     /** 日志详情要能一眼看出是哪一笔：对象（地址）+ 方向·事由 + 金额或物品 */
@@ -209,6 +239,9 @@ public class RecordService {
             }
         }
         sb.append(who == null ? "对象未知" : who);
+        if (KIND_DEBT.equals(r.getRecordKind())) {
+            sb.append(" ").append(debtLabel(r.getDebtSubType()));
+        }
         if (StringUtils.hasText(r.getDirection())) {
             sb.append(" ").append(r.getDirection());
         }
@@ -228,6 +261,12 @@ public class RecordService {
 
     private LambdaQueryWrapper<GiftRecord> buildWrapper(RecordQuery query) {
         LambdaQueryWrapper<GiftRecord> qw = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getRecordKind())) {
+            qw.eq(GiftRecord::getRecordKind, query.getRecordKind());
+        }
+        if (StringUtils.hasText(query.getDebtSubType())) {
+            qw.eq(GiftRecord::getDebtSubType, query.getDebtSubType());
+        }
         if (query.getContactId() != null) {
             qw.eq(GiftRecord::getContactId, query.getContactId());
         }
@@ -281,5 +320,27 @@ public class RecordService {
                 r.setContactAddress(c.getAddress());
             }
         });
+    }
+
+    public static final String KIND_GIFT = "gift";
+    public static final String KIND_DEBT = "debt";
+    private static final List<String> DEBT_SUB_TYPES = Arrays.asList("lend", "collect", "borrow", "repay");
+
+    public static String debtLabel(String subType) {
+        if (subType == null) {
+            return "借还";
+        }
+        switch (subType) {
+            case "lend":
+                return "借出";
+            case "collect":
+                return "收回";
+            case "borrow":
+                return "借入";
+            case "repay":
+                return "偿还";
+            default:
+                return "借还";
+        }
     }
 }

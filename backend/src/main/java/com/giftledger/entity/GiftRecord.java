@@ -24,6 +24,12 @@ public class GiftRecord {
     /** 关联联系人ID */
     private Long contactId;
 
+    /** 记录类型：gift 人情往来 / debt 借还 */
+    private String recordKind;
+
+    /** 借还子类型：lend 借出 / collect 收回 / borrow 借入 / repay 偿还（仅 recordKind=debt） */
+    private String debtSubType;
+
     /** 人情发生日期 */
     private LocalDate recordDate;
 
@@ -39,7 +45,7 @@ public class GiftRecord {
     /** 礼品明细：金额或物品名称 */
     private String giftContent;
 
-    /** 方向：收到、送出 */
+    /** 人情方向：收到、送出（借还记录为空） */
     private String direction;
 
     /** 备注 */

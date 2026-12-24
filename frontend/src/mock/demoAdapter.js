@@ -36,6 +36,11 @@ function seedDb() {
       { id: 5, name: '赵六', address: '城西公寓 A 座 1801', remark: '', status: 1 }
     ],
     records: [
+      // 借还：亲友之间不算利息、也不逐笔配对，只记四类流水
+      { id: 15, contactId: 1, recordKind: 'debt', debtSubType: 'lend', recordDate: '2026-08-10', reason: '', giftCategory: '', amount: 2000, giftContent: '', direction: '', remark: '装修周转', status: 1 },
+      { id: 16, contactId: 1, recordKind: 'debt', debtSubType: 'collect', recordDate: '2026-10-10', reason: '', giftCategory: '', amount: 500, giftContent: '', direction: '', remark: '先还一部分', status: 1 },
+      { id: 17, contactId: 2, recordKind: 'debt', debtSubType: 'borrow', recordDate: '2026-09-01', reason: '', giftCategory: '', amount: 1000, giftContent: '', direction: '', remark: '临时周转', status: 1 },
+      { id: 18, contactId: 2, recordKind: 'debt', debtSubType: 'repay', recordDate: '2026-11-01', reason: '', giftCategory: '', amount: 300, giftContent: '', direction: '', remark: '', status: 1 },
       { id: 8, contactId: 2, recordDate: '2026-12-20', reason: '请客', giftCategory: '请客', amount: 260, giftContent: '家庭聚餐', direction: '送出', remark: '', status: 1 },
       { id: 7, contactId: 4, recordDate: '2026-12-12', reason: '生日', giftCategory: '烟酒', amount: 450, giftContent: '两瓶酒', direction: '收到', remark: '南湖新村那位张三', status: 1 },
       { id: 6, contactId: 3, recordDate: '2026-12-05', reason: '乔迁', giftCategory: '实物', amount: 300, giftContent: '四件套', direction: '送出', remark: '', status: 1 },
@@ -53,7 +58,7 @@ function seedDb() {
     logs: [
       { id: 1, userId: 1, username: 'admin', realName: '爸爸', action: 'AUTH_LOGIN', targetType: 'AUTH', targetId: 1, detail: '登录成功', ip: '本机浏览器', result: 1, createdAt: seedTime(0) }
     ],
-    seq: { contact: 6, record: 15, user: 4, log: 2 }
+    seq: { contact: 6, record: 19, user: 4, log: 2 }
   }
 }
 
@@ -78,6 +83,13 @@ function loadDb() {
         if (Array.isArray(db.records) && db.records.some((r) => r.status === undefined)) {
           db.records.forEach((r) => {
             if (r.status === undefined) r.status = 1
+          })
+          localStorage.setItem(DB_KEY, JSON.stringify(db))
+        }
+        // 老库没有记录类型，统一补成人情往来，否则加类型筛选后人情的账会消失
+        if (Array.isArray(db.records) && db.records.some((r) => r.recordKind === undefined)) {
+          db.records.forEach((r) => {
+            if (r.recordKind === undefined) r.recordKind = 'gift'
           })
           localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
@@ -295,10 +307,10 @@ function buildXlsx(header, rows) {
     '<col min="1" max="1" width="12" customWidth="1"/>' +
     '<col min="2" max="2" width="12" customWidth="1"/>' +
     '<col min="3" max="3" width="24" customWidth="1"/>' +
-    '<col min="4" max="6" width="10" customWidth="1"/>' +
-    '<col min="7" max="7" width="12" customWidth="1"/>' +
-    '<col min="8" max="8" width="20" customWidth="1"/>' +
-    '<col min="9" max="9" width="24" customWidth="1"/>' +
+    '<col min="4" max="8" width="10" customWidth="1"/>' +
+    '<col min="9" max="9" width="12" customWidth="1"/>' +
+    '<col min="10" max="10" width="20" customWidth="1"/>' +
+    '<col min="11" max="11" width="24" customWidth="1"/>' +
     '</cols>'
   const sheet =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -378,6 +390,7 @@ function buildBackupSql(db) {
   lines.push('CREATE TABLE IF NOT EXISTS gift_record (')
   lines.push('  id BIGINT PRIMARY KEY AUTO_INCREMENT,')
   lines.push('  contact_id BIGINT NOT NULL,')
+  lines.push("  record_kind VARCHAR(10) NOT NULL DEFAULT 'gift', debt_sub_type VARCHAR(10),")
   lines.push('  record_date DATE NOT NULL,')
   lines.push('  reason VARCHAR(50), gift_category VARCHAR(30),')
   lines.push('  amount DECIMAL(12,2), gift_content VARCHAR(200),')
@@ -389,7 +402,7 @@ function buildBackupSql(db) {
   lines.push('')
   db.records.forEach((r) => {
     lines.push(
-      `INSERT INTO gift_record (id,contact_id,record_date,reason,gift_category,amount,gift_content,direction,remark) VALUES (${r.id},${r.contactId},${sqlEscape(r.recordDate)},${sqlEscape(r.reason)},${sqlEscape(r.giftCategory)},${r.amount == null ? 'NULL' : Number(r.amount).toFixed(2)},${sqlEscape(r.giftContent)},${sqlEscape(r.direction)},${sqlEscape(r.remark)});`
+      `INSERT INTO gift_record (id,contact_id,record_kind,debt_sub_type,record_date,reason,gift_category,amount,gift_content,direction,remark) VALUES (${r.id},${r.contactId},${sqlEscape(r.recordKind || 'gift')},${sqlEscape(r.debtSubType)},${sqlEscape(r.recordDate)},${sqlEscape(r.reason)},${sqlEscape(r.giftCategory)},${r.amount == null ? 'NULL' : Number(r.amount).toFixed(2)},${sqlEscape(r.giftContent)},${sqlEscape(r.direction)},${sqlEscape(r.remark)});`
     )
   })
   return lines.join('\n')
@@ -401,9 +414,94 @@ function round2(n) {
   return Math.round(Number(n) * 100) / 100
 }
 
-/* 作废的记录不计入任何统计、也不进导出 */
+/* ---------------- 借还 ---------------- */
+
+/**
+ * 借还汇总：不算利息、不做逐笔配对，只按对象把四类流水轧出余额。
+ * 余额实时算，不存冗余字段，编辑或作废后自动跟着变。
+ */
+function debtSummary(db) {
+  const rows = debtRecords(db)
+  const map = new Map()
+  let receivable = 0
+  let payable = 0
+  let lendSum = 0
+  let collectSum = 0
+  let borrowSum = 0
+  let repaySum = 0
+
+  rows.forEach((r) => {
+    const amount = Number(r.amount || 0)
+    if (r.debtSubType === 'lend') lendSum = round2(lendSum + amount)
+    else if (r.debtSubType === 'collect') collectSum = round2(collectSum + amount)
+    else if (r.debtSubType === 'borrow') borrowSum = round2(borrowSum + amount)
+    else if (r.debtSubType === 'repay') repaySum = round2(repaySum + amount)
+
+    const key = Number(r.contactId)
+    if (!key) return
+    if (!map.has(key)) {
+      map.set(key, {
+        contactId: key,
+        contactName: contactName(db, key),
+        contactAddress: contactAddress(db, key),
+        receivable: 0,
+        payable: 0,
+        net: 0,
+        count: 0,
+        lastDate: ''
+      })
+    }
+    const item = map.get(key)
+    item.count += 1
+    if (!item.lastDate || r.recordDate > item.lastDate) item.lastDate = r.recordDate
+    if (r.debtSubType === 'lend') item.receivable = round2(item.receivable + amount)
+    else if (r.debtSubType === 'collect') item.receivable = round2(item.receivable - amount)
+    else if (r.debtSubType === 'borrow') item.payable = round2(item.payable + amount)
+    else if (r.debtSubType === 'repay') item.payable = round2(item.payable - amount)
+  })
+
+  const contacts = Array.from(map.values())
+  let debtorCount = 0
+  let creditorCount = 0
+  contacts.forEach((c) => {
+    c.net = round2(c.receivable - c.payable)
+    receivable = round2(receivable + c.receivable)
+    payable = round2(payable + c.payable)
+    if (c.net > 0) debtorCount += 1
+    else if (c.net < 0) creditorCount += 1
+  })
+  // 欠得多的排前面，结清的沉底
+  contacts.sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+
+  return {
+    receivable,
+    payable,
+    net: round2(receivable - payable),
+    debtorCount,
+    creditorCount,
+    lendSum,
+    collectSum,
+    borrowSum,
+    repaySum,
+    contacts
+  }
+}
+
+/* 人情统计只看人情往来：借还的钱不是人情收支，混进来会让“收了多少/送了多少”虚高 */
 function activeRecords(db) {
-  return db.records.filter((r) => r.status !== 0)
+  return db.records.filter((r) => r.status !== 0 && (r.recordKind || 'gift') === 'gift')
+}
+
+function debtRecords(db) {
+  return db.records.filter((r) => r.status !== 0 && r.recordKind === 'debt')
+}
+
+function debtLabel(sub) {
+  if (sub === 'lend') return '借出'
+  if (sub === 'collect') return '收回'
+  if (sub === 'borrow') return '借入'
+  if (sub === 'repay') return '偿还'
+  return '借还'
 }
 
 function pageResult(db, params) {
@@ -421,6 +519,8 @@ function pageResult(db, params) {
         contactAddress(db, r.contactId).includes(keyword)
     )
   }
+  if (params.recordKind) rows = rows.filter((r) => (r.recordKind || 'gift') === params.recordKind)
+  if (params.debtSubType) rows = rows.filter((r) => r.debtSubType === params.debtSubType)
   if (params.direction) rows = rows.filter((r) => r.direction === params.direction)
   if (params.contactId) rows = rows.filter((r) => Number(r.contactId) === Number(params.contactId))
   if (params.startDate) rows = rows.filter((r) => r.recordDate >= params.startDate)
@@ -455,6 +555,8 @@ function rangeCheck(db, params) {
         contactAddress(db, r.contactId).includes(keyword)
     )
   }
+  if (params.recordKind) rows = rows.filter((r) => (r.recordKind || 'gift') === params.recordKind)
+  if (params.debtSubType) rows = rows.filter((r) => r.debtSubType === params.debtSubType)
   if (params.direction) rows = rows.filter((r) => r.direction === params.direction)
   if (params.contactId) rows = rows.filter((r) => Number(r.contactId) === Number(params.contactId))
   if (params.startDate) rows = rows.filter((r) => r.recordDate >= params.startDate)
@@ -673,6 +775,7 @@ function describeRecord(db, r) {
   const name = contactName(db, r.contactId) || '未知对象'
   const addr = contactAddress(db, r.contactId)
   let text = addr ? `${name}（${addr}）` : name
+  if (r.recordKind === 'debt') text += ' ' + debtLabel(r.debtSubType)
   if (r.direction) text += ' ' + r.direction
   if (r.reason) text += '·' + r.reason
   if (r.amount != null && r.amount !== '') text += ' ¥' + Number(r.amount)
@@ -754,6 +857,9 @@ function handle(config) {
   // 记录
   if (url === '/records/range' && method === 'get') return ok(rangeCheck(db, params))
   if (url === '/records' && method === 'get') return ok(pageResult(db, params))
+  // 借还：流水分页走记录表，余额另算一份
+  if (url === '/debts' && method === 'get') return ok(pageResult(db, { ...params, recordKind: 'debt' }))
+  if (url === '/debts/summary' && method === 'get') return ok(debtSummary(db))
   if (url === '/records' && method === 'post') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')
     if (!body.contactId) return fail(400, '请选择往来对象')
@@ -761,16 +867,27 @@ function handle(config) {
     if (!target) return fail(400, '往来对象不存在')
     if (target.status === 0) return fail(400, '该往来对象已停用，请换一个对象或先恢复启用')
     const id = db.seq.record++
+    const kind = body.recordKind === 'debt' ? 'debt' : 'gift'
+    if (kind === 'debt') {
+      if (!['lend', 'collect', 'borrow', 'repay'].includes(body.debtSubType)) {
+        return fail(400, '请选择借还类型')
+      }
+      if (body.amount == null || body.amount === '') return fail(400, '借还记录要填金额')
+    } else if (!body.direction) {
+      return fail(400, '请选择方向（收到/送出）')
+    }
     const row = {
       id,
       contactId: Number(body.contactId),
+      recordKind: kind,
+      debtSubType: kind === 'debt' ? body.debtSubType : '',
       recordDate: body.recordDate,
-      reason: body.reason || '',
-      giftCategory: body.giftCategory || '',
+      reason: kind === 'debt' ? '' : body.reason || '',
+      giftCategory: kind === 'debt' ? '' : body.giftCategory || '',
       // 送实物常常不知道价钱，留空就是“金额不详”，不要当成 0 元
       amount: body.amount == null || body.amount === '' ? null : round2(body.amount),
-      giftContent: body.giftContent || '',
-      direction: body.direction || '收到',
+      giftContent: kind === 'debt' ? '' : body.giftContent || '',
+      direction: kind === 'debt' ? '' : body.direction || '收到',
       remark: body.remark || '',
       // 记录不物理删除，一律带状态；作废只改这个字段
       status: 1
@@ -821,19 +938,22 @@ function handle(config) {
   if (url === '/records/export' && method === 'get') {
     // 作废的账不进导出文件
     const all = pageResult(db, { ...params, pageNum: 1, pageSize: 100000, includeVoided: false })
-    const header = ['日期', '往来对象', '对象地址', '方向', '事由', '类型', '金额', '明细', '备注']
+    const header = ['日期', '往来对象', '对象地址', '记录类型', '借还类型', '方向', '事由', '类型', '金额', '明细', '备注']
     const rows = all.records.map((r) => [
       r.recordDate,
       r.contactName || contactName(db, r.contactId),
       r.contactAddress || contactAddress(db, r.contactId),
-      r.direction,
-      r.reason,
-      r.giftCategory,
+      r.recordKind === 'debt' ? '借还' : '人情',
+      r.recordKind === 'debt' ? debtLabel(r.debtSubType) : '',
+      r.direction || '',
+      r.reason || '',
+      r.giftCategory || '',
       r.amount == null ? '' : Number(r.amount),
-      r.giftContent,
-      r.remark
+      r.giftContent || '',
+      r.remark || ''
     ])
-    addLog(db, 'RECORD_EXPORT', `导出往来记录 ${rows.length} 条`, { targetType: 'RECORD' })
+    const kindText = params.recordKind === 'debt' ? '借还' : params.recordKind === 'gift' ? '人情' : '往来'
+    addLog(db, 'RECORD_EXPORT', `导出${kindText}记录 ${rows.length} 条`, { targetType: 'RECORD' })
     saveDb(db)
     return { blob: buildXlsx(header, rows) }
   }

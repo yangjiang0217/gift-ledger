@@ -9,3 +9,7 @@ export const recordRange = (params) => request.get('/records/range', { params })
 /* 记录不删除，只作废/恢复：status 0 作废、1 恢复 */
 export const changeRecordStatus = (id, status) =>
   request.put(`/records/${id}/status`, null, { params: { status } })
+
+/* 借还：流水分页走记录表（recordKind=debt），余额单独算一份 */
+export const pageDebts = (params) => request.get('/debts', { params })
+export const debtSummary = () => request.get('/debts/summary')

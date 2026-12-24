@@ -48,12 +48,14 @@ CREATE TABLE IF NOT EXISTS contact (
 CREATE TABLE IF NOT EXISTS gift_record (
   id            BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
   contact_id    BIGINT NOT NULL COMMENT '关联联系人ID',
+  record_kind   VARCHAR(10) NOT NULL DEFAULT 'gift' COMMENT '记录类型：gift 人情往来 / debt 借还',
+  debt_sub_type VARCHAR(10) NULL COMMENT '借还子类型：lend 借出 / collect 收回 / borrow 借入 / repay 偿还',
   record_date   DATE NOT NULL COMMENT '人情发生日期（仅年月日）',
   reason        VARCHAR(50)  COMMENT '事由：结婚、满月、乔迁、生日、丧事等',
   gift_category VARCHAR(20)  COMMENT '礼品类型：现金、微信、实物、烟酒、请客、其他',
   amount        DECIMAL(12,2) COMMENT '金额（现金类填写，实物可空）',
   gift_content  VARCHAR(200) COMMENT '礼品明细：金额或物品名称',
-  direction     VARCHAR(10) NOT NULL COMMENT '方向：收到、送出',
+  direction     VARCHAR(10) NULL COMMENT '人情方向：收到、送出（借还记录为空）',
   remark        VARCHAR(500) COMMENT '备注',
   creator_id    BIGINT NOT NULL COMMENT '录入人用户ID',
   status        TINYINT NOT NULL DEFAULT 1
@@ -62,6 +64,7 @@ CREATE TABLE IF NOT EXISTS gift_record (
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '记录录入时间',
   updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录更新时间',
   INDEX idx_contact_id (contact_id),
+  INDEX idx_record_kind (record_kind),
   INDEX idx_record_date (record_date),
   INDEX idx_direction (direction),
   INDEX idx_creator_id (creator_id),

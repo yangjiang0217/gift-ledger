@@ -2,22 +2,45 @@
   <el-dialog
     :model-value="modelValue"
     class="record-dialog"
-    :title="form.id ? '编辑记录' : '记一笔'"
+    :title="form.id ? (isGift ? '编辑往来' : '编辑借还') : isGift ? '记一笔' : '记一笔借还'"
     width="480px"
     @update:model-value="(v) => emit('update:modelValue', v)"
     @open="onOpen"
   >
     <el-form :model="form" label-width="80px">
+      <!-- 亲友间的钱和人情的礼是两套账：这里选一次，录入字段跟着变 -->
+      <div v-if="!form.id" class="kind-switch">
+        <button type="button" :class="{ on: isGift }" @click="switchKind('gift')">人情往来</button>
+        <button type="button" :class="{ on: !isGift }" @click="switchKind('debt')">借还</button>
+      </div>
+
       <el-form-item label="日期">
         <el-date-picker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
       </el-form-item>
-      <el-form-item label="方向">
+      <el-form-item v-if="isGift" label="方向">
         <el-radio-group v-model="form.direction">
           <el-radio value="收到">收到</el-radio>
           <el-radio value="送出">送出</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="事由">
+
+      <!-- 借还只分四类，不再有“收到/送出”，免得同一个意思两种说法 -->
+      <el-form-item v-else label="类型">
+        <div class="debt-types">
+          <button
+            v-for="t in debtTypes"
+            :key="t.value"
+            type="button"
+            class="debt-type"
+            :class="[t.tone, { on: form.debtSubType === t.value }]"
+            @click="form.debtSubType = t.value"
+          >
+            <b>{{ t.label }}</b>
+            <em>{{ t.hint }}</em>
+          </button>
+        </div>
+      </el-form-item>
+      <el-form-item v-if="isGift" label="事由">
         <div class="reason-wrap">
           <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
           <div class="quick-reasons">
@@ -34,7 +57,7 @@
           </div>
         </div>
       </el-form-item>
-      <el-form-item label="类型">
+      <el-form-item v-if="isGift" label="礼品">
         <el-select v-model="form.giftCategory" placeholder="选择类型" style="width: 100%">
           <el-option label="现金" value="现金" />
           <el-option label="微信" value="微信" />
@@ -51,13 +74,14 @@
             :precision="2"
             :min="0"
             style="width: 100%"
-            placeholder="不清楚可以留空"
+            :placeholder="isGift ? '不清楚可以留空' : '借还的金额要填'"
           />
           <div class="quick-amounts">
             <button v-for="v in amountPresets" :key="v" type="button" class="chip sm" @click="form.amount = v">
               {{ v }}
             </button>
             <button
+              v-if="isGift"
               type="button"
               class="chip sm ghost"
               :class="{ on: form.amount == null }"
@@ -67,12 +91,15 @@
               价格不详
             </button>
           </div>
-          <div v-if="form.amount == null" class="form-tip">
+          <div v-if="isGift && form.amount == null" class="form-tip">
             留空即记为“金额不详”，只记东西不记价，合计里不会算成 0 元
+          </div>
+          <div v-if="!isGift" class="form-tip">
+            借还只记金额：钱借出去多少、还回来多少，各记一条，余额自动轧
           </div>
         </div>
       </el-form-item>
-      <el-form-item label="明细">
+      <el-form-item v-if="isGift" label="明细">
         <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
       </el-form-item>
       <el-form-item label="往来对象">
@@ -103,7 +130,7 @@
     <template #footer>
       <div class="dlg-foot">
         <span v-if="!form.id && sessionCount > 0" class="cnt">
-          本次已录 <b>{{ sessionCount }}</b> 条 · 下一条按「{{ form.direction }}」记
+          本次已录 <b>{{ sessionCount }}</b> 条 · 下一条按「{{ isGift ? form.direction : debtLabel(form.debtSubType) }}」记
         </span>
         <span class="grow"></span>
         <el-button @click="emit('update:modelValue', false)">{{ form.id ? '取消' : '完成' }}</el-button>
@@ -137,7 +164,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, nextTick } from 'vue'
+import { computed, reactive, ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
 import { contactOptions, createContact } from '../api/contact'
@@ -146,7 +173,9 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /* 传了记录就是编辑，不传就是新记一笔 */
   record: { type: Object, default: null },
-  defaultContactId: { type: [Number, String], default: null }
+  defaultContactId: { type: [Number, String], default: null },
+  /* 从借还页点记账时直接进借还模式，不用再切一次 */
+  defaultKind: { type: String, default: 'gift' }
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 
@@ -164,8 +193,18 @@ const amountPresets = [200, 300, 500, 800, 1000]
 /* 人情往来就那几件事，点一下比手打快 */
 const reasonPresets = ['结婚', '满月', '乔迁', '生日', '升学', '丧事', '请客', '过节']
 
+/* 借还四类：借出/收回算他欠我，借入/偿还算我欠他 */
+const debtTypes = [
+  { value: 'lend', label: '借出', hint: '我借给他', tone: 'in' },
+  { value: 'collect', label: '收回', hint: '他还给我', tone: 'in' },
+  { value: 'borrow', label: '借入', hint: '他借给我', tone: 'out' },
+  { value: 'repay', label: '偿还', hint: '我还给他', tone: 'out' }
+]
+
 const form = reactive({
   id: null,
+  recordKind: 'gift',
+  debtSubType: '',
   contactId: null,
   recordDate: '',
   reason: '',
@@ -176,6 +215,25 @@ const form = reactive({
   remark: '',
   version: null
 })
+
+const isGift = computed(() => form.recordKind !== 'debt')
+
+function debtLabel(sub) {
+  const t = debtTypes.find((x) => x.value === sub)
+  return t ? t.label : '借还'
+}
+
+/* 换类型时把另一套字段清掉，免得残留脏数据混进统计 */
+function switchKind(kind) {
+  if (form.recordKind === kind) return
+  form.recordKind = kind
+  if (kind === 'debt') {
+    form.debtSubType = form.debtSubType || 'lend'
+  } else {
+    form.debtSubType = ''
+    form.direction = form.direction || '收到'
+  }
+}
 
 function contactLabel(c) {
   return c.address ? `${c.name} · ${c.address}` : c.name
@@ -205,8 +263,11 @@ function today() {
 }
 
 function onOpen() {
+  const kind = props.record ? props.record.recordKind || 'gift' : props.defaultKind || 'gift'
   const base = {
     id: null,
+    recordKind: kind,
+    debtSubType: kind === 'debt' ? 'lend' : '',
     contactId: props.defaultContactId ? Number(props.defaultContactId) : null,
     recordDate: today(),
     reason: '',
@@ -274,6 +335,19 @@ async function onSave() {
     ElMessage.warning('请选择日期')
     return
   }
+  if (!isGift.value) {
+    if (!form.debtSubType) {
+      ElMessage.warning('请选择借还类型')
+      return
+    }
+    if (form.amount == null || form.amount === '') {
+      ElMessage.warning('借还的金额要填')
+      return
+    }
+  } else if (!form.direction) {
+    ElMessage.warning('请选择方向')
+    return
+  }
   saving.value = true
   try {
     if (form.id) {
@@ -284,13 +358,17 @@ async function onSave() {
       return
     }
 
-    /* 连续录入：照纸本一条条念，日期和方向留着，其余清空等下一条 */
+    /* 连续录入：照纸本一条条念，日期和类型留着，其余清空等下一条 */
     await createRecord(form)
     sessionCount.value += 1
     const keepDate = form.recordDate
     const keepDirection = form.direction
+    const keepKind = form.recordKind
+    const keepSubType = form.debtSubType
     Object.assign(form, {
       id: null,
+      recordKind: keepKind,
+      debtSubType: keepSubType,
       contactId: null,
       recordDate: keepDate,
       reason: '',
@@ -316,6 +394,77 @@ async function onSave() {
 .reason-wrap,
 .amount-wrap {
   width: 100%;
+}
+
+/* 人情 / 借还 两个账本，顶部一个分段开关 */
+.kind-switch {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin: 0 0 14px;
+  background: var(--brand-soft);
+  border-radius: 12px;
+}
+
+.kind-switch button {
+  flex: 1;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.kind-switch button.on {
+  background: #fff;
+  color: var(--brand);
+  box-shadow: 0 4px 12px -6px rgba(108, 92, 231, 0.45);
+}
+
+/* 借还四类：做成四张卡，副标题写清楚钱往哪边走 */
+.debt-types {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.debt-type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.debt-type b {
+  font-size: 13.5px;
+  color: var(--ink-1);
+  font-weight: 600;
+}
+
+.debt-type em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.debt-type.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.debt-type.on b {
+  color: var(--brand);
 }
 
 .quick-reasons,

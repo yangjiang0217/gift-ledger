@@ -17,6 +17,12 @@ public class RecordExportVO {
     @ExcelProperty("对象地址")
     private String contactAddress;
 
+    @ExcelProperty("记录类型")
+    private String recordKind;
+
+    @ExcelProperty("借还类型")
+    private String debtSubType;
+
     @ExcelProperty("方向")
     private String direction;
 

@@ -1,0 +1,927 @@
+<template>
+  <div class="page page-fill">
+    <div class="app-sticky">
+      <div class="page-head">
+        <div>
+          <h2 class="page-title">借还</h2>
+          <p class="page-sub">
+            亲友之间的钱只记流水：借出、收回、借入、偿还各记一条，余额自己轧
+          </p>
+        </div>
+        <div class="head-ops">
+          <el-button v-if="writable" type="primary" @click="openNew">记一笔借还</el-button>
+          <el-button @click="onExport">导出 Excel</el-button>
+        </div>
+      </div>
+
+      <div class="kind-tabs">
+        <button type="button" @click="goRecords">人情往来</button>
+        <button type="button" class="on">借还</button>
+      </div>
+
+      <div class="panel sum-row">
+        <div class="sum in">
+          <span class="k">应收 · 他欠我</span>
+          <b class="v num">¥{{ money(summary.receivable) }}</b>
+          <em>{{ summary.debtorCount }} 人</em>
+        </div>
+        <div class="sum out">
+          <span class="k">应付 · 我欠他</span>
+          <b class="v num">¥{{ money(summary.payable) }}</b>
+          <em>{{ summary.creditorCount }} 人</em>
+        </div>
+        <div class="sum net">
+          <span class="k">净债权</span>
+          <b class="v num" :class="summary.net < 0 ? 'neg' : ''">{{ netText(summary.net) }}</b>
+          <em>{{ summary.net === 0 ? '两清' : summary.net > 0 ? '整体是别人欠我' : '整体是我欠人' }}</em>
+        </div>
+      </div>
+
+      <!-- 桌面：按对象的余额表，点一行筛他的流水 -->
+      <div v-if="summary.contacts.length" class="panel who-panel">
+        <div class="who-head">
+          <span>按对象看余额</span>
+          <em>点一行就筛出他的往来，再点「清空」回全部</em>
+        </div>
+        <div class="who-list">
+          <button
+            v-for="c in summary.contacts"
+            :key="c.contactId"
+            type="button"
+            class="who-item"
+            :class="{ on: query.contactId === c.contactId, zero: c.net === 0 }"
+            @click="pickContact(c.contactId)"
+          >
+            <span class="avatar-sm">{{ (c.contactName || '?').slice(0, 1) }}</span>
+            <span class="who-txt">
+              <b>{{ c.contactName || '未指定' }}</b>
+              <em v-if="c.contactAddress">{{ c.contactAddress }}</em>
+            </span>
+            <span class="who-net num" :class="c.net > 0 ? 'in' : c.net < 0 ? 'out' : 'muted'">
+              {{ c.net === 0 ? '已清' : netText(c.net) }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel filters">
+        <el-input
+          v-model="query.keyword"
+          class="kw"
+          placeholder="搜对象、地址、备注"
+          clearable
+          :prefix-icon="Search"
+        />
+        <el-select v-model="query.debtSubType" class="sel" placeholder="全部类型" clearable>
+          <el-option label="借出" value="lend" />
+          <el-option label="收回" value="collect" />
+          <el-option label="借入" value="borrow" />
+          <el-option label="偿还" value="repay" />
+        </el-select>
+        <el-select
+          v-model="query.contactId"
+          class="sel wide"
+          placeholder="全部对象"
+          clearable
+          filterable
+          remote
+          :remote-method="searchContacts"
+          :loading="contactLoading"
+        >
+          <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
+        </el-select>
+        <label class="show-void">
+          <el-switch v-model="query.includeVoided" size="small" @change="onVoidedChange" />
+          <span>显示已作废</span>
+        </label>
+        <el-button text class="reset" @click="resetQuery">重置</el-button>
+      </div>
+    </div>
+
+    <div class="panel list-panel">
+      <el-table
+        v-if="list.length || loading"
+        v-loading="loading"
+        :data="list"
+        row-key="id"
+        class="debt-table desk-table"
+        :row-class-name="rowClass"
+      >
+        <el-table-column prop="recordDate" label="日期" width="108">
+          <template #default="{ row }">
+            <span class="num date-cell">{{ row.recordDate }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="往来对象" min-width="200">
+          <template #default="{ row }">
+            <span class="person">
+              <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
+              <span class="who">
+                <span class="nm-row">
+                  <span class="nm">{{ row.contactName || '未指定' }}</span>
+                  <em v-if="row.status === 0" class="void-badge">已作废</em>
+                </span>
+                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
+              </span>
+            </span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="类型" width="104">
+          <template #default="{ row }">
+            <span class="dtype" :class="row.debtSubType">{{ debtLabel(row.debtSubType) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="金额" width="128" align="right">
+          <template #default="{ row }">
+            <span class="amount num" :class="row.debtSubType">
+              {{ signOf(row.debtSubType) }}¥{{ money(row.amount) }}
+            </span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="备注" min-width="200">
+          <template #default="{ row }">
+            <span class="sub-text">{{ row.remark || '—' }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column v-if="writable" label="操作" width="116" align="right">
+          <template #default="{ row }">
+            <el-button v-if="row.status === 0" link type="success" @click="onToggleStatus(row, 1)">
+              恢复
+            </el-button>
+            <template v-else>
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="onToggleStatus(row, 0)">作废</el-button>
+            </template>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 窄屏：两行卡片 -->
+      <div v-if="list.length" class="m-list">
+        <article
+          v-for="row in list"
+          :key="'m' + row.id"
+          class="m-item"
+          :class="{ voided: row.status === 0 }"
+        >
+          <div class="m-top">
+            <span class="person">
+              <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
+              <span class="who">
+                <span class="nm-row">
+                  <span class="nm">{{ row.contactName || '未指定' }}</span>
+                  <em v-if="row.status === 0" class="void-badge">已作废</em>
+                </span>
+                <em v-if="row.contactAddress" class="addr">{{ row.contactAddress }}</em>
+              </span>
+            </span>
+            <span class="amount num" :class="row.debtSubType">
+              {{ signOf(row.debtSubType) }}¥{{ money(row.amount) }}
+            </span>
+          </div>
+          <div class="m-meta">
+            <span class="num">{{ row.recordDate }}</span>
+            <span class="dtype" :class="row.debtSubType">{{ debtLabel(row.debtSubType) }}</span>
+          </div>
+          <div v-if="row.remark" class="m-extra">{{ row.remark }}</div>
+          <div v-if="writable" class="m-ops">
+            <el-button v-if="row.status === 0" link type="success" size="small" @click="onToggleStatus(row, 1)">
+              恢复
+            </el-button>
+            <template v-else>
+              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" size="small" @click="onToggleStatus(row, 0)">作废</el-button>
+            </template>
+          </div>
+        </article>
+      </div>
+
+      <el-empty
+        v-if="!loading && !list.length"
+        :image-size="76"
+        description="还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸"
+      />
+
+      <div v-if="total > query.pageSize" class="pager-row">
+        <span class="total-hint">第 {{ query.pageNum }} 页</span>
+        <el-pagination
+          v-model:current-page="query.pageNum"
+          v-model:page-size="query.pageSize"
+          :page-sizes="[10, 20, 50]"
+          :total="total"
+          layout="sizes, prev, pager, next"
+          background
+        />
+      </div>
+    </div>
+
+    <RecordDialog
+      v-model="dialogVisible"
+      :record="editing"
+      :default-contact-id="query.contactId"
+      default-kind="debt"
+      @saved="onSaved"
+    />
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
+import { pageDebts, debtSummary, changeRecordStatus } from '../api/record'
+import { contactOptions } from '../api/contact'
+import { exportRecords, saveBlob } from '../api/backup'
+import RecordDialog from '../components/RecordDialog.vue'
+
+const router = useRouter()
+const user = JSON.parse(localStorage.getItem('user') || '{}')
+const writable = computed(() => user.role !== 'viewer')
+
+const list = ref([])
+const total = ref(0)
+const loading = ref(false)
+const summary = ref({
+  receivable: 0,
+  payable: 0,
+  net: 0,
+  debtorCount: 0,
+  creditorCount: 0,
+  contacts: []
+})
+
+const query = reactive({
+  pageNum: 1,
+  pageSize: 20,
+  keyword: '',
+  debtSubType: '',
+  contactId: null,
+  includeVoided: false
+})
+
+const dialogVisible = ref(false)
+const editing = ref(null)
+const contacts = ref([])
+const contactLoading = ref(false)
+let contactTimer = null
+
+const TYPE_LABEL = { lend: '借出', collect: '收回', borrow: '借入', repay: '偿还' }
+
+function debtLabel(sub) {
+  return TYPE_LABEL[sub] || '借还'
+}
+
+/* 借出/借入是钱出去、账上多一笔；收回/偿还反过来，符号写在金额前面对得上账 */
+function signOf(sub) {
+  return sub === 'lend' || sub === 'borrow' ? '+' : '−'
+}
+
+function money(v) {
+  return Number(v || 0).toFixed(2)
+}
+
+function netText(v) {
+  const n = Number(v || 0)
+  if (n === 0) return '¥0.00'
+  return (n > 0 ? '' : '-') + '¥' + Math.abs(n).toFixed(2)
+}
+
+function contactLabel(c) {
+  return c.address ? `${c.name} · ${c.address}` : c.name
+}
+
+async function searchContacts(kw) {
+  if (contactTimer) clearTimeout(contactTimer)
+  contactLoading.value = true
+  contactTimer = setTimeout(async () => {
+    try {
+      contacts.value = await contactOptions(kw || '', 20)
+    } catch (e) {
+      contacts.value = []
+    } finally {
+      contactLoading.value = false
+    }
+  }, 220)
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const [page, sum] = await Promise.all([pageDebts({ ...query }), debtSummary()])
+    list.value = page.records
+    total.value = page.total
+    summary.value = sum
+  } finally {
+    loading.value = false
+  }
+}
+
+let timer = null
+watch(
+  () => ({ ...query }),
+  () => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(load, 260)
+  },
+  { deep: true }
+)
+
+function resetQuery() {
+  query.keyword = ''
+  query.debtSubType = ''
+  query.contactId = null
+  query.includeVoided = false
+  query.pageNum = 1
+}
+
+function goRecords() {
+  router.push('/records')
+}
+
+function pickContact(id) {
+  query.contactId = query.contactId === id ? null : id
+  query.pageNum = 1
+}
+
+function openNew() {
+  editing.value = null
+  dialogVisible.value = true
+}
+
+function openEdit(row) {
+  editing.value = { ...row }
+  dialogVisible.value = true
+}
+
+function onSaved() {
+  query.pageNum = 1
+  load()
+  window.dispatchEvent(new Event('gift:records-changed'))
+}
+
+function onVoidedChange() {
+  query.pageNum = 1
+}
+
+function rowClass({ row }) {
+  return row.status === 0 ? 'row-voided' : ''
+}
+
+async function onToggleStatus(row, status) {
+  const who = row.contactAddress
+    ? `${row.contactName || '未指定对象'}（${row.contactAddress}）`
+    : row.contactName || '未指定对象'
+  const off = status === 0
+  await ElMessageBox.confirm(
+    off
+      ? `确定作废「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？作废后这笔不再算进余额，记录本身仍留着，随时可以恢复。`
+      : `确定恢复「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？`,
+    off ? '作废借还' : '恢复借还',
+    { type: 'warning', confirmButtonText: off ? '确定作废' : '确定恢复', cancelButtonText: '取消' }
+  )
+  await changeRecordStatus(row.id, status)
+  ElMessage.success(off ? '已作废' : '已恢复')
+  load()
+  window.dispatchEvent(new Event('gift:records-changed'))
+}
+
+async function onExport() {
+  const blob = await exportRecords({ ...query, recordKind: 'debt' })
+  saveBlob(blob, '借还记录.xlsx')
+  ElMessage.success('已导出')
+}
+
+onMounted(() => {
+  searchContacts('')
+  load()
+  window.addEventListener('gift:records-changed', onSaved)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('gift:records-changed', onSaved)
+})
+</script>
+
+<style scoped>
+.head-ops {
+  display: flex;
+  gap: 8px;
+}
+
+.kind-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  background: var(--brand-soft);
+  border-radius: 12px;
+  max-width: 260px;
+}
+
+.kind-tabs button {
+  flex: 1;
+  padding: 7px 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.kind-tabs button.on {
+  background: #fff;
+  color: var(--brand);
+  box-shadow: 0 4px 12px -6px rgba(108, 92, 231, 0.45);
+}
+
+/* 三个汇总数：应收、应付、净债权 */
+.sum-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+
+.sum-row .sum {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--panel-soft, #f7f5ff);
+}
+
+.sum-row .sum .k {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.sum-row .sum .v {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.sum-row .sum em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.sum-row .in .v {
+  color: #1f9d63;
+}
+
+.sum-row .out .v {
+  color: #e05252;
+}
+
+.sum-row .net .v {
+  color: var(--brand);
+}
+
+.sum-row .net .v.neg {
+  color: #e05252;
+}
+
+/* 按对象余额 */
+.who-panel {
+  padding: 12px 14px 14px;
+  margin-bottom: 12px;
+}
+
+.who-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.who-head em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.who-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 8px;
+  max-height: 232px;
+  overflow-y: auto;
+}
+
+.who-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.who-item:hover {
+  border-color: var(--brand);
+}
+
+.who-item.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.who-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.who-txt b {
+  font-size: 13px;
+  color: var(--ink-1);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.who-txt em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.who-net {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.who-net.in {
+  color: #1f9d63;
+}
+
+.who-net.out {
+  color: #e05252;
+}
+
+.who-item.zero .who-net {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* 筛选区 */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.filters .kw {
+  width: 232px;
+}
+
+.filters .sel {
+  width: 120px;
+}
+
+.filters .sel.wide {
+  width: 150px;
+}
+
+.show-void {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.reset {
+  margin-left: auto;
+}
+
+/* 类型药丸 */
+.dtype {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: #f1eefe;
+  color: #6c5ce7;
+}
+
+.dtype.collect {
+  background: #e8f8ef;
+  color: #1f9d63;
+}
+
+.dtype.borrow {
+  background: #fff1e6;
+  color: #d9822b;
+}
+
+.dtype.repay {
+  background: #e8f1fb;
+  color: #2a72c4;
+}
+
+.amount.lend,
+.amount.collect,
+.amount.borrow,
+.amount.repay {
+  font-weight: 600;
+}
+
+.amount.lend {
+  color: #6c5ce7;
+}
+
+.amount.collect {
+  color: #1f9d63;
+}
+
+.amount.borrow {
+  color: #d9822b;
+}
+
+.amount.repay {
+  color: #2a72c4;
+}
+
+/* 窄屏用卡片，宽屏用表格 */
+.m-list {
+  display: none;
+}
+
+.m-item {
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.m-item:last-child {
+  border-bottom: none;
+}
+
+.m-item.voided {
+  opacity: 0.55;
+}
+
+.m-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.m-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.m-extra {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+@media (max-width: 768px) {
+  /* 手机上汇总挤成一行三块，字号收一点 */
+  .sum-row {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .sum-row .sum {
+    padding: 10px;
+  }
+
+  .sum-row .sum .v {
+    font-size: 16px;
+  }
+
+  .sum-row .sum .k,
+  .sum-row .sum em {
+    font-size: 11px;
+  }
+
+  /* 余额改成横向滑的卡片条，不占纵向空间 */
+  .who-list {
+    display: flex;
+    gap: 8px;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .who-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .who-item {
+    flex: 0 0 auto;
+    min-width: 158px;
+  }
+
+  .filters {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .filters .kw {
+    width: 100%;
+  }
+
+  .filters .sel {
+    width: calc(50% - 4px);
+  }
+
+  .filters .sel.wide {
+    width: calc(50% - 4px);
+  }
+
+  .show-void {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .reset {
+    order: 4;
+    margin-left: 0;
+  }
+
+  /* 页面本身不滚，滚动只发生在流水列表里 */
+  .list-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 12px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  .list-panel::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .desk-table {
+    display: none;
+  }
+
+  .m-list {
+    display: block;
+  }
+
+  .pager-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .pager-row :deep(.el-pagination) {
+    justify-content: center;
+  }
+
+  .total-hint {
+    text-align: center;
+  }
+}
+
+/* 对象姓名/地址、作废态这些和记录页一套观感，直接沿用同一组类 */
+.date-cell {
+  color: var(--ink-2);
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar-sm {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f4f2fe;
+  color: #7d76a6;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+
+.who {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.who .nm-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.who .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who .addr {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.void-badge {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #6b7280;
+  background: #e9ecf2;
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+.sub-text {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:deep(.row-voided) {
+  color: var(--muted, #7b8494);
+}
+
+:deep(.row-voided) td {
+  background: #f8f9fb;
+}
+
+:deep(.row-voided) .amount {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 0.7;
+}
+
+:deep(.row-voided) .avatar-sm,
+:deep(.row-voided) .who {
+  opacity: 0.7;
+}
+</style>

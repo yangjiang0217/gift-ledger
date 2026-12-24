@@ -196,6 +196,8 @@ const iconRecords =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'
 const iconContacts =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a2.6 2.6 0 0 1 0 5M17 14c2.2.4 3.5 2.2 3.5 4.5"/></svg>'
+const iconDebts =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="12" rx="2.4"/><path d="M7 12h4M15 10.5l2 1.5-2 1.5"/></svg>'
 const iconStats =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 19V9M12 19V5M19 19v-6"/></svg>'
 const iconMe =
@@ -206,6 +208,7 @@ const menus = computed(() => {
   const list = [
     { path: '/stats', label: '统计汇总', icon: iconStats },
     { path: '/records', label: '往来记录', icon: iconRecords },
+    { path: '/debts', label: '借还', icon: iconDebts },
     { path: '/contacts', label: '往来对象', icon: iconContacts }
   ]
   if (isAdmin.value) {
@@ -253,10 +256,12 @@ function onQuickSaved() {
 const isTabPage = computed(() => tabs.some((t) => t.path === route.path))
 
 /* 列表页自己内部滚动，页面本身不滚 */
-const fillPage = computed(() => ['/records', '/contacts', '/logs'].includes(route.path))
+const fillPage = computed(() => ['/records', '/debts', '/contacts', '/logs'].includes(route.path))
 
 function isActive(tab) {
   if (tab.path === '/me') return route.path === '/me' || route.path === '/users'
+  // 借还仍在“记录”这个入口下面，底栏不另开一格
+  if (tab.path === '/records') return route.path === '/records' || route.path === '/debts'
   return route.path === tab.path
 }
 

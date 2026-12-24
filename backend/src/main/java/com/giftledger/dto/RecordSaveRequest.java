@@ -1,7 +1,6 @@
 package com.giftledger.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -29,7 +28,13 @@ public class RecordSaveRequest {
 
     private String giftContent;
 
-    @NotBlank(message = "请选择方向（收到/送出）")
+    /** 记录类型：gift 人情往来 / debt 借还，默认 gift */
+    private String recordKind;
+
+    /** 借还子类型：lend 借出 / collect 收回 / borrow 借入 / repay 偿还 */
+    private String debtSubType;
+
+    /** 人情方向：收到、送出（借还记录不填） */
     private String direction;
 
     private String remark;

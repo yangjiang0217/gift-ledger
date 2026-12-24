@@ -8,6 +8,8 @@ const routes = [
     redirect: '/stats',
     children: [
       { path: 'records', name: 'Records', component: () => import('../views/Records.vue') },
+      /* 借还和人情是两套账，各占一个页面 */
+      { path: 'debts', name: 'Debts', component: () => import('../views/Debts.vue') },
       { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue') },
       { path: 'stats', name: 'Stats', component: () => import('../views/Stats.vue') },
       { path: 'users', name: 'Users', component: () => import('../views/Users.vue') },

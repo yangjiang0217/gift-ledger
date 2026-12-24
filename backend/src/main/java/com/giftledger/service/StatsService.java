@@ -31,8 +31,11 @@ public class StatsService {
     private static final DateTimeFormatter YEAR_FMT = DateTimeFormatter.ofPattern("yyyy");
 
     /** 统计只算正常记录，已作废的不进任何口径 */
+    /** 人情统计只看人情往来：借还的钱不是人情收支，混进来会让“收了多少/送了多少”虚高 */
     private LambdaQueryWrapper<GiftRecord> activeRecords() {
-        return new LambdaQueryWrapper<GiftRecord>().eq(GiftRecord::getStatus, 1);
+        return new LambdaQueryWrapper<GiftRecord>()
+                .eq(GiftRecord::getStatus, 1)
+                .eq(GiftRecord::getRecordKind, RecordService.KIND_GIFT);
     }
 
     public OverviewVO overview() {
