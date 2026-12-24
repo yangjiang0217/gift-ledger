@@ -39,7 +39,9 @@
     </div>
 
     <div v-loading="loading" class="panel log-panel">
-      <div v-if="!list.length && !loading" class="empty">还没有操作记录</div>
+      <div v-if="!list.length && !loading" class="empty">
+        还没有操作记录，从现在起每一步都会留痕
+      </div>
 
       <div v-for="row in list" :key="row.id" class="log-row" :class="{ failed: row.result === 0 }">
         <div class="log-time">
@@ -109,7 +111,8 @@ const actionOptions = [
   { value: 'USER_RESET_PASSWORD', label: '重置密码' },
   { value: 'PROFILE_UPDATE', label: '改个人信息' },
   { value: 'PASSWORD_CHANGE', label: '改本人密码' },
-  { value: 'BACKUP_DOWNLOAD', label: '下载备份' }
+  { value: 'BACKUP_DOWNLOAD', label: '下载备份' },
+  { value: 'SYSTEM_NOTE', label: '系统说明' }
 ]
 
 const actionText = (code) => actionOptions.find((a) => a.value === code)?.label || code || '操作'

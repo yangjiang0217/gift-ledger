@@ -81,9 +81,25 @@ function loadDb() {
           })
           localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
-        // 老库没有操作日志，补一个空列表与自增位，不重置已有数据
-        if (!Array.isArray(db.logs)) {
-          db.logs = []
+        // 老库没有操作日志：建空列表并留一条说明，进页面不会以为功能没做
+        if (!Array.isArray(db.logs) || db.logs.length === 0) {
+          db.logs = [
+            {
+              id: 1,
+              userId: null,
+              username: null,
+              realName: '系统',
+              action: 'SYSTEM_NOTE',
+              targetType: '',
+              targetId: null,
+              detail: '操作日志从这一版开始记录，更早的操作没有留下痕迹；日志只增不删，仅管理员可查',
+              ip: '-',
+              result: 1,
+              createdAt: nowText()
+            }
+          ]
+          if (!db.seq) db.seq = {}
+          db.seq.log = 2
           localStorage.setItem(DB_KEY, JSON.stringify(db))
         }
         if (db.seq && !db.seq.log) {
