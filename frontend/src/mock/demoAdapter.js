@@ -15,7 +15,7 @@ const DEFAULT_USERS = [
   { id: 1, username: 'admin', password: 'admin123', realName: '爸爸', role: 'admin', status: 1, avatar: 'g1' },
   { id: 2, username: 'luru', password: 'luru123456', realName: '妈妈', role: 'normal', status: 1, avatar: 'g3' },
   // 小姨这个账号先停用，进来就能看到停用状态长什么样
-  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 0, avatar: 'g6' }
+  { id: 3, username: 'zhidu', password: 'zhidu123456', realName: '小姨', role: 'viewer', status: 1, avatar: 'g6' }
 ]
 
 /* 种子日志的时间按“今天”生成，看起来才像刚用过 */

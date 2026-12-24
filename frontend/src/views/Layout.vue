@@ -39,7 +39,9 @@
           </span>
         </div>
         <div class="ops">
-          <el-button type="primary" class="quick-add" @click="openQuickRecord">＋ 记一笔</el-button>
+          <el-button v-if="canWrite" type="primary" class="quick-add" @click="openQuickRecord">
+            ＋ 记一笔
+          </el-button>
           <el-button v-if="isAdmin" :loading="backuping" class="backup-btn" @click="backupNow">
             一键备份下载
           </el-button>
@@ -86,7 +88,7 @@
       </router-view>
     </main>
 
-    <nav class="tabbar">
+    <nav class="tabbar" :class="{ 'no-add': !canWrite }">
       <button
         v-for="t in tabsLeft"
         :key="t.path"
@@ -98,7 +100,7 @@
         <span class="ico" v-html="t.icon"></span>
         <span class="tlabel">{{ t.label }}</span>
       </button>
-      <button type="button" class="tab-add" aria-label="记一笔" @click="openQuickRecord">
+      <button v-if="canWrite" type="button" class="tab-add" aria-label="记一笔" @click="openQuickRecord">
         <span class="bump" aria-hidden="true"></span>
         <span class="plus">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4">
@@ -140,6 +142,8 @@ const { backuping, backupNow } = useBackup()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const role = computed(() => user.value.role || '')
 const isAdmin = computed(() => role.value === 'admin')
+/* 只读（viewer）只能看：不出现记账入口 */
+const canWrite = computed(() => role.value !== 'viewer')
 const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
 const activeMenu = computed(() => route.path)
 const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
@@ -243,7 +247,7 @@ const tabsRight = tabs.slice(half)
 const quickRecordOpen = ref(false)
 
 function openQuickRecord() {
-  if (role === 'viewer') {
+  if (!canWrite.value) {
     return
   }
   quickRecordOpen.value = true
@@ -631,6 +635,10 @@ function onLogout() {
 }
 
 /* 栏体外面一圈会呼吸的淡紫光晕，把底栏和页面背景接起来 */
+.tabbar.no-add .tab {
+  padding: 9px 0 8px;
+}
+
 .tabbar::before {
   content: '';
   position: absolute;
