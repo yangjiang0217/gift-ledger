@@ -10,7 +10,7 @@
       </div>
       <div class="head-ops">
         <el-button @click="onExport">导出 Excel</el-button>
-        <el-button v-if="writable" type="primary" @click="openCreate">新增记录</el-button>
+        <el-button v-if="writable" type="primary" class="add-inline" @click="openCreate">新增记录</el-button>
       </div>
     </div>
 
@@ -160,7 +160,7 @@
         <el-button v-else text @click="resetQuery">清空筛选条件</el-button>
       </el-empty>
 
-      <div v-if="total > 0" class="pager-row">
+      <div v-if="total > query.pageSize" class="pager-row">
         <span class="total-hint">第 {{ query.pageNum }} 页</span>
         <el-pagination
           v-model:current-page="query.pageNum"
@@ -221,6 +221,12 @@
         <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
       </template>
     </el-dialog>
+
+    <button v-if="writable" type="button" class="fab" aria-label="新增记录" @click="openCreate">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+      </svg>
+    </button>
   </div>
 </template>
 
@@ -624,7 +630,35 @@ onMounted(() => {
 }
 
 /* 手机 */
+/* 悬浮新增：只在 App 外壳下出现 */
+.fab {
+  display: none;
+}
+
 @media (max-width: 768px) {
+  .add-inline {
+    display: none;
+  }
+  .fab {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    right: 16px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    border: none;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    cursor: pointer;
+    z-index: 40;
+    box-shadow: 0 10px 26px -10px rgba(31, 111, 92, 0.75);
+    transition: transform 0.12s;
+  }
+  .fab:active {
+    transform: scale(0.95);
+  }
   .page-head {
     align-items: flex-start;
   }

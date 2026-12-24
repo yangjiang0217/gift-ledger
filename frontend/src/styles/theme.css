@@ -186,3 +186,115 @@ body {
   outline: 2px solid rgba(31, 111, 92, 0.45);
   outline-offset: 1px;
 }
+
+/* ========== 手机端 App 观感 ==========
+   桌面保持网页形态（侧栏 + 内容区），手机切成 App 外壳（顶栏 + 底部 Tab），
+   这里补页面内部元素的 App 化：卡片去描边、标题收紧、弹窗改底部弹出。 */
+@media (max-width: 768px) {
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  .page-head {
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .page-title {
+    font-size: 19px;
+  }
+
+  .page-sub {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .panel {
+    border: none;
+    box-shadow: none;
+    border-radius: 16px;
+    padding: 14px;
+  }
+
+  .panel + .panel {
+    margin-top: 12px;
+  }
+
+  .block-title {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+
+  .el-button {
+    min-height: 36px;
+  }
+
+  /* 表单弹窗从底部顶起，像 App 的底部面板 */
+  .el-overlay-dialog {
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+
+  .el-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 44px -14px rgba(28, 25, 23, 0.3);
+    animation: sheet-up 0.24s ease;
+  }
+
+  .el-dialog__header {
+    padding: 6px 0 12px;
+  }
+
+  .el-dialog__header::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #e3ded5;
+    margin: 0 auto 12px;
+  }
+
+  .el-dialog__body {
+    padding: 0;
+  }
+
+  .el-dialog__footer {
+    display: flex;
+    gap: 10px;
+    padding: 14px 0 0;
+  }
+
+  .el-dialog__footer .el-button {
+    flex: 1;
+    margin-left: 0;
+  }
+
+  .el-message-box {
+    width: 82vw;
+    max-width: 360px;
+    border-radius: 16px;
+  }
+
+  .el-empty {
+    padding: 28px 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(14%);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

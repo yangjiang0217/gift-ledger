@@ -10,7 +10,8 @@ const routes = [
       { path: 'records', name: 'Records', component: () => import('../views/Records.vue') },
       { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue') },
       { path: 'stats', name: 'Stats', component: () => import('../views/Stats.vue') },
-      { path: 'users', name: 'Users', component: () => import('../views/Users.vue') }
+      { path: 'users', name: 'Users', component: () => import('../views/Users.vue') },
+      { path: 'me', name: 'Me', component: () => import('../views/MobileMe.vue') }
     ]
   }
 ]

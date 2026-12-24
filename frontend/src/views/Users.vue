@@ -262,12 +262,14 @@ onMounted(load)
 
 @media (max-width: 560px) {
   .role-item {
-    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
   }
   .role-item .desc {
-    flex-basis: 100%;
-    padding-left: 56px;
-    line-height: 1.6;
+    line-height: 1.55;
+  }
+  .role-item .badge {
+    margin-top: 1px;
   }
   .user-row {
     flex-wrap: wrap;
