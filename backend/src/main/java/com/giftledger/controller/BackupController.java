@@ -1,5 +1,6 @@
 package com.giftledger.controller;
 
+import com.giftledger.security.PermissionGuard;
 import com.giftledger.service.BackupService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,9 @@ public class BackupController {
 
     @GetMapping("/download")
     public void download(HttpServletResponse response) throws Exception {
+        // 备份包含数据库、配置与证书私钥，仅管理员可下载；校验必须在写响应头之前完成
+        PermissionGuard.requireAdmin();
+
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
         String fileName = URLEncoder.encode("backup_" + now, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
 
