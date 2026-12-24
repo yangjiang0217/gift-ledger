@@ -58,7 +58,7 @@
   <div v-else class="app">
     <header class="appbar">
       <button v-if="!isTabPage" type="button" class="back" @click="goBack">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M15 5l-7 7 7 7" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <span>{{ parentLabel }}</span>
@@ -258,9 +258,9 @@ function onLogout() {
 
 .mark {
   position: relative;
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7.5px;
   background: var(--grad-brand);
   box-shadow: 0 6px 14px -8px rgba(108, 92, 231, 0.7);
 }
@@ -278,7 +278,7 @@ function onLogout() {
 }
 
 .brand .name {
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: -0.2px;
 }
@@ -371,8 +371,8 @@ function onLogout() {
 }
 
 .avatar {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -390,7 +390,7 @@ function onLogout() {
 }
 
 .nick {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -446,8 +446,8 @@ function onLogout() {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  height: 50px;
-  padding: 0 12px;
+  height: 56px;
+  padding: 0 14px;
   padding-top: env(safe-area-inset-top);
   background: rgba(252, 250, 255, 0.96);
   border-bottom: 1px solid rgba(234, 230, 223, 0.7);
@@ -456,22 +456,22 @@ function onLogout() {
 .app-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  gap: 9px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.2px;
 }
 
 .app-brand .mark {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
 }
 
 .app-brand .mark::after {
-  width: 8px;
-  height: 8px;
-  border-radius: 2.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3.5px;
   border: 2px solid #faf9f6;
 }
 
@@ -483,7 +483,7 @@ function onLogout() {
   background: none;
   padding: 6px 6px 6px 0;
   color: var(--brand);
-  font-size: 14px;
+  font-size: 15px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -496,15 +496,15 @@ function onLogout() {
 }
 
 .avatar-sm {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--grad-brand);
   color: #fff;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14.5px;
   box-shadow: 0 6px 14px -8px rgba(108, 92, 231, 0.6);
 }
 
