@@ -21,12 +21,12 @@
 
       <div class="panel sum-row">
         <div class="sum in">
-          <span class="k">应收 · 他欠我</span>
+          <span class="k">应收<i class="k-sub"> · 他欠我</i></span>
           <b class="v num">¥{{ money(summary.receivable) }}</b>
           <em>{{ summary.debtorCount }} 人</em>
         </div>
         <div class="sum out">
-          <span class="k">应付 · 我欠他</span>
+          <span class="k">应付<i class="k-sub"> · 我欠他</i></span>
           <b class="v num">¥{{ money(summary.payable) }}</b>
           <em>{{ summary.creditorCount }} 人</em>
         </div>
@@ -727,6 +727,15 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  /* 这段说明在手机上会把标题挤成四行，收起来 */
+  .page-sub {
+    display: none;
+  }
+
+  .sum-row .k-sub {
+    display: none;
+  }
+
   /* 手机上汇总挤成一行三块，字号收一点 */
   .sum-row {
     gap: 8px;
@@ -761,9 +770,39 @@ onUnmounted(() => {
     display: none;
   }
 
+  /* 手机上一屏只放得下两张卡，改成紧凑挂片：姓名 + 净额，点一下就筛 */
+  .who-panel {
+    padding: 10px 12px 12px;
+  }
+
+  .who-head em {
+    display: none;
+  }
+
   .who-item {
     flex: 0 0 auto;
-    min-width: 158px;
+    min-width: 0;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: 999px;
+  }
+
+  .who-item .avatar-sm {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+
+  .who-txt em {
+    display: none;
+  }
+
+  .who-txt b {
+    font-size: 12.5px;
+  }
+
+  .who-net {
+    font-size: 12.5px;
   }
 
   .filters {
