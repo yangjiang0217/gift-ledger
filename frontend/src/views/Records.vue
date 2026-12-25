@@ -245,7 +245,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, changeRecordStatus } from '../api/record'
-import { contactOptions } from '../api/contact'
+import { contactOptions, getContact } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 /* 记账弹窗抽成公共组件：记录页用，手机中间按钮也用它，随时能记 */
 import RecordDialog from '../components/RecordDialog.vue'
@@ -387,10 +387,32 @@ async function onExport() {
   ElMessage.success('已导出')
 }
 
+/* 统计页「查看 TA 的全部往来」、对象页点某个人，都从地址栏带对象进来 */
+function applyContactFromRoute() {
+  const id = Number(route.query.contactId || 0)
+  if (!id || query.contactId === id) return false
+  query.contactId = id
+  query.pageNum = 1
+  // 对象可能上千，下拉里未必有这一位，缺了就单独取一次，好把姓名地址显示出来
+  if (!contacts.value.some((c) => c.id === id)) {
+    getContact(id)
+      .then((c) => {
+        if (c && !contacts.value.some((x) => x.id === c.id)) contacts.value = [c, ...contacts.value]
+      })
+      .catch(() => {})
+  }
+  return true
+}
+
+watch(
+  () => route.query.contactId,
+  () => {
+    if (applyContactFromRoute()) load()
+  }
+)
+
 onMounted(() => {
-  // 统计页「查看 TA 的全部往来」会带上 contactId 直接筛
-  const fromQuery = Number(route.query.contactId || 0)
-  if (fromQuery) query.contactId = fromQuery
+  applyContactFromRoute()
   searchContacts('')
   load()
   // 手机中间按钮在别的页面记完一笔，这里要跟着刷新

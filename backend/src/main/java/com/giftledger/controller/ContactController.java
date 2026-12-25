@@ -35,6 +35,12 @@ public class ContactController {
         return Result.ok(contactService.options(keyword, limit));
     }
 
+    /** 按 id 取一位对象：对象页点进往来记录后，记录页用它把对象名补进筛选框 */
+    @GetMapping("/{id}")
+    public Result<Contact> detail(@PathVariable Long id) {
+        return Result.ok(contactService.detail(id));
+    }
+
     /** 兼容旧调用：仍返回全部对象，仅用于导出等小数据场景 */
     @GetMapping("/all")
     public Result<List<Contact>> all(@RequestParam(required = false) String keyword) {

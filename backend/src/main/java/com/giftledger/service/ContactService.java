@@ -125,6 +125,15 @@ public class ContactService {
         return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
     }
 
+    /** 按 id 取一位对象：从对象页点进往来记录时，下拉里不一定有它（对象可能上千） */
+    public Contact detail(Long id) {
+        Contact c = contactMapper.selectById(id);
+        if (c == null) {
+            throw new BizException("对象不存在");
+        }
+        return c;
+    }
+
     /**
      * 对象也不物理删除：日志里引用了对象姓名与地址，删掉就悬空了。
      * 停用后不再出现在选择列表与默认列表，历史记录照常显示，可随时恢复启用。

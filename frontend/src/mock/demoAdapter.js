@@ -1037,6 +1037,13 @@ function handle(config) {
     saveDb(db)
     return ok({ ...db.contacts[idx], used })
   }
+  // 按 id 取一位对象：记录页从对象页跳进来时把对象名补进筛选框
+  if (/^\/contacts\/\d+$/.test(url) && method === 'get') {
+    const id = Number(url.split('/')[2])
+    const c = db.contacts.find((x) => x.id === id)
+    if (!c) return fail(404, '对象不存在')
+    return ok({ ...c })
+  }
   // 对象不删除，只停用/启用
   if (/^\/contacts\/\d+\/status$/.test(url) && method === 'put') {
     if (isViewer) return fail(403, '只读用户无权执行该操作')

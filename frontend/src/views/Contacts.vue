@@ -29,7 +29,13 @@
     </div>
 
     <div v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
-      <article v-for="row in list" :key="row.id" class="person-card" :class="{ off: row.status === 0 }">
+      <article
+        v-for="row in list"
+        :key="row.id"
+        class="person-card"
+        :class="{ off: row.status === 0, 'can-open': true }"
+        @click="goRecords(row)"
+      >
         <header class="head">
           <span class="avatar">{{ (row.name || '?').slice(0, 1) }}</span>
           <div class="ident">
@@ -57,12 +63,18 @@
 
         <p v-if="row.remark" class="remark">{{ row.remark }}</p>
 
-        <footer v-if="writable" class="actions">
-          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="row.status === 0" link type="success" @click="onToggleStatus(row, 1)">
-            恢复启用
+        <footer class="actions">
+          <el-button link type="primary" class="open-records" @click.stop="goRecords(row)">
+            往来记录
+            <span class="chev" aria-hidden="true">›</span>
           </el-button>
-          <el-button v-else link type="warning" @click="onToggleStatus(row, 0)">停用</el-button>
+          <template v-if="writable">
+            <el-button link type="primary" @click.stop="openEdit(row)">编辑</el-button>
+            <el-button v-if="row.status === 0" link type="success" @click.stop="onToggleStatus(row, 1)">
+              恢复启用
+            </el-button>
+            <el-button v-else link type="warning" @click.stop="onToggleStatus(row, 0)">停用</el-button>
+          </template>
         </footer>
       </article>
 
@@ -113,6 +125,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageContacts, createContact, updateContact, changeContactStatus } from '../api/contact'
@@ -191,6 +204,13 @@ watch(pageNum, () => load())
 function reload() {
   pageNum.value = 1
   load()
+}
+
+const router = useRouter()
+
+/* 点对象直接看这位的全部人情往来，记录页按 contactId 筛好 */
+function goRecords(row) {
+  router.push({ path: '/records', query: { contactId: row.id } })
 }
 
 function openCreate() {
@@ -307,6 +327,28 @@ onUnmounted(() => {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+}
+
+.person-card.can-open {
+  cursor: pointer;
+  transition: transform 0.16s, box-shadow 0.16s, border-color 0.16s;
+}
+
+.person-card.can-open:hover {
+  transform: translateY(-1px);
+  border-color: rgba(123, 92, 255, 0.42);
+  box-shadow: 0 12px 26px -18px rgba(108, 92, 231, 0.55);
+}
+
+.person-card.can-open:active {
+  transform: translateY(0);
+}
+
+.open-records .chev {
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 14px;
+  transform: translateY(-1px);
 }
 
 .person-card {
@@ -431,10 +473,15 @@ onUnmounted(() => {
 
 .actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
   padding-top: 4px;
   border-top: 1px dashed var(--line-2);
+}
+
+/* 「往来记录」贴左，编辑/停用那组靠右 */
+.actions .open-records {
+  margin-right: auto;
 }
 
 .form-tip {
