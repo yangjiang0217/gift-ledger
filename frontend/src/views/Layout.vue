@@ -50,11 +50,13 @@
       </header>
 
       <main class="content">
-        <router-view v-slot="{ Component }">
-          <transition name="page" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
+        <div class="content-inner">
+          <router-view v-slot="{ Component }">
+            <transition name="page" mode="out-in">
+              <component :is="Component" />
+            </transition>
+          </router-view>
+        </div>
       </main>
     </div>
   </div>
@@ -287,13 +289,18 @@ function onLogout() {
 /* ========== 桌面网页外壳 ========== */
 .shell {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--bg);
 }
 
 .side {
   width: 212px;
   flex: 0 0 212px;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -400,11 +407,15 @@ function onLogout() {
 .body {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
 
+/* 顶栏在 body 里就不动了，滚动只发生在下面的内容区 */
 .top {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -412,8 +423,6 @@ function onLogout() {
   padding: 12px 24px;
   background: rgba(253, 252, 255, 0.94);
   border-bottom: 1px solid rgba(234, 230, 223, 0.8);
-  position: sticky;
-  top: 0;
   z-index: 10;
 }
 
@@ -421,6 +430,17 @@ function onLogout() {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.who .meta {
+  min-width: 0;
+}
+
+.nick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .avatar img,
@@ -487,10 +507,17 @@ function onLogout() {
   color: #6b7a8f;
 }
 
+/* 窗口窄的时候按钮不挤成两行被裁掉 */
 .ops {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+}
+
+.ops :deep(.el-button) {
+  flex: 0 0 auto;
 }
 
 .backup-btn {
@@ -502,10 +529,17 @@ function onLogout() {
 .content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.content-inner {
   padding: 20px 24px 40px;
   max-width: 1240px;
   width: 100%;
   margin: 0 auto;
+  box-sizing: border-box;
 }
 
 /* ========== 手机 App 外壳 ========== */
