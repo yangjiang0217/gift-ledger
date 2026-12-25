@@ -14,6 +14,27 @@
         <button type="button" :class="{ on: !isGift }" @click="switchKind('debt')">借还</button>
       </div>
 
+      <el-form-item label="往来对象">
+        <div class="pick-row">
+          <el-select
+            ref="contactSel"
+            v-model="form.contactId"
+            class="pick-sel"
+            placeholder="搜姓名或地址，攒得再多也找得到"
+            filterable
+            remote
+            :remote-method="searchContacts"
+            :loading="contactLoading"
+            @change="onContactPicked"
+          >
+            <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
+            <template #empty>
+              <div class="sel-empty">没找到就直接新建，不用离开这一笔</div>
+            </template>
+          </el-select>
+          <el-button class="pick-new" @click="openQuickContact">＋ 新建</el-button>
+        </div>
+      </el-form-item>
       <el-form-item label="日期">
         <el-date-picker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
       </el-form-item>
@@ -101,27 +122,6 @@
       </el-form-item>
       <el-form-item v-if="isGift" label="明细">
         <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
-      </el-form-item>
-      <el-form-item label="往来对象">
-        <div class="pick-row">
-          <el-select
-            ref="contactSel"
-            v-model="form.contactId"
-            class="pick-sel"
-            placeholder="搜姓名或地址，攒得再多也找得到"
-            filterable
-            remote
-            :remote-method="searchContacts"
-            :loading="contactLoading"
-            @change="onContactPicked"
-          >
-            <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
-            <template #empty>
-              <div class="sel-empty">没找到就直接新建，不用离开这一笔</div>
-            </template>
-          </el-select>
-          <el-button class="pick-new" @click="openQuickContact">＋ 新建</el-button>
-        </div>
       </el-form-item>
       <el-form-item label="备注">
         <el-input v-model="form.remark" type="textarea" :rows="2" />
