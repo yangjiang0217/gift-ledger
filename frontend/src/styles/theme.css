@@ -207,10 +207,9 @@ body {
   font-size: 13px;
 }
 
-/* 焦点可见：键盘操作时给明确描边 */
-.el-button:focus-visible,
-.el-input__wrapper:focus-within,
-.el-select__wrapper:focus-within {
+/* 焦点可见：键盘操作时给明确描边。
+   输入框和下拉不再加 outline —— 它们聚焦时已有内描边加柔光，再套一圈 outline 就成了双边框 */
+.el-button:focus-visible {
   outline: 2px solid rgba(108, 92, 231, 0.5);
   outline-offset: 1px;
 }
@@ -423,10 +422,12 @@ body {
   transform: translateY(1px);
 }
 
-/* 输入框聚焦时给一点内发光 */
+/* 输入框聚焦时给一点内发光：单线加柔光，不再叠第二圈框 */
 .el-input__wrapper.is-focus,
-.el-select__wrapper.is-focused {
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
   box-shadow: 0 0 0 1px var(--brand-2) inset, 0 0 0 4px rgba(123, 92, 255, 0.14) !important;
+  border-color: transparent !important;
 }
 
 @media (max-width: 768px) {
