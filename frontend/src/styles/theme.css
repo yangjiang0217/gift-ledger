@@ -409,6 +409,9 @@ body {
 /* 主按钮带渐变与光晕（仅主要操作，避免满屏发光） */
 .el-button--primary:not(.is-text):not(.is-link) {
   background-image: var(--grad-brand);
+  /* 底色透明、起算区与绘制区对齐：否则圆角边缘会透出底色紫，或把渐变平铺出青色残片，看着像毛刺 */
+  background-color: transparent;
+  background-origin: border-box;
   border-color: transparent;
   box-shadow: var(--glow-brand);
 }
