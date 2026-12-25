@@ -21,9 +21,16 @@
         <h2>登录</h2>
         <p class="sub">使用家庭账号进入账本</p>
 
-        <el-form :model="form" @submit.prevent>
+        <!-- 账号密码由家里人自己记，不让浏览器记与自动填 -->
+        <el-form :model="form" autocomplete="off" @submit.prevent>
           <el-form-item label="账号" label-position="top">
-            <el-input v-model="form.username" placeholder="请输入账号" size="large" autocomplete="username" />
+            <el-input
+              v-model="form.username"
+              name="ledger-account"
+              placeholder="请输入账号"
+              size="large"
+              autocomplete="off"
+            />
           </el-form-item>
           <el-form-item label="密码" label-position="top">
             <el-input
@@ -32,7 +39,8 @@
               show-password
               placeholder="请输入密码"
               size="large"
-              autocomplete="current-password"
+              name="ledger-secret"
+              autocomplete="new-password"
               @keyup.enter="onLogin"
             />
           </el-form-item>
