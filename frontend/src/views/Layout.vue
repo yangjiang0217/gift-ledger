@@ -415,6 +415,7 @@ function onLogout() {
 
 /* 顶栏在 body 里就不动了，滚动只发生在下面的内容区 */
 .top {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -424,6 +425,19 @@ function onLogout() {
   background: rgba(253, 252, 255, 0.94);
   border-bottom: 1px solid rgba(234, 230, 223, 0.8);
   z-index: 10;
+}
+
+/* 内容从顶栏底下滚过时淡出，不留一道硬切口 */
+.top::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  background: linear-gradient(to bottom, rgba(252, 250, 255, 0.92), rgba(252, 250, 255, 0));
+  pointer-events: none;
+  z-index: 1;
 }
 
 .who {
