@@ -2,11 +2,19 @@ package com.giftledger.common;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.Set;
 
 /**
  * 统一异常处理：不向前端暴露堆栈、内部路径与密钥信息
@@ -15,16 +23,68 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** 日期型字段：格式不对时统一提示日期格式，不回传 Spring 的转换细节 */
+    private static final Set<String> DATE_FIELDS = Set.of("startDate", "endDate", "recordDate");
+
     @ExceptionHandler(BizException.class)
     public Result<Void> handleBiz(BizException e) {
         return Result.error(e.getCode(), e.getMessage());
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public Result<Void> handleValidation(MethodArgumentNotValidException e) {
+    /**
+     * 参数绑定失败：字段格式不对时给出人话
+     */
+    @ExceptionHandler(BindException.class)
+    public Result<Void> handleBind(BindException e) {
         FieldError fieldError = e.getBindingResult().getFieldError();
-        String msg = fieldError != null ? fieldError.getDefaultMessage() : "参数校验失败";
-        return Result.error(HttpStatus.BAD_REQUEST.value(), msg);
+        if (fieldError == null) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), "参数校验失败");
+        }
+        if (!"typeMismatch".equals(fieldError.getCode())) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), fieldError.getDefaultMessage());
+        }
+        String field = fieldError.getField();
+        log.warn("参数格式不对：{}.{}", e.getObjectName(), field);
+        if (DATE_FIELDS.contains(field)) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), "日期格式不正确，请用 YYYY-MM-DD");
+        }
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "参数「" + field + "」格式不正确");
+    }
+
+    /** 路径或查询参数类型不对，例如 /api/records/abc/status 里的 id */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Result<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.warn("参数类型不对：{}={}", e.getName(), e.getValue());
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "参数「" + e.getName() + "」格式不正确");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public Result<Void> handleMissingParam(MissingServletRequestParameterException e) {
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "缺少必要参数「" + e.getParameterName() + "」");
+    }
+
+    /** 上传接口没带文件时，别落到「系统繁忙」 */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public Result<Void> handleMissingPart(MissingServletRequestPartException e) {
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "缺少上传内容「" + e.getRequestPartName() + "」");
+    }
+
+    /** 请求根本不是表单上传（例如没带文件、或用了 JSON） */
+    @ExceptionHandler(MultipartException.class)
+    public Result<Void> handleMultipart(MultipartException e) {
+        log.warn("上传请求不合法：{}", e.getMessage());
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "请选择要上传的文件");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<Void> handleNotReadable(HttpMessageNotReadableException e) {
+        log.warn("请求体解析失败：{}", e.getMessage());
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "提交内容格式不正确");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public Result<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        return Result.error(HttpStatus.METHOD_NOT_ALLOWED.value(), "该接口不支持 " + e.getMethod() + " 请求");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

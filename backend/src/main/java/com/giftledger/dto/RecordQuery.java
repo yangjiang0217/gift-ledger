@@ -30,4 +30,13 @@ public class RecordQuery {
 
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate endDate;
+
+    /** 分页参数兜底：页码至少 1，每页 1~200，避免 0 或负数把总数算错 */
+    public long getPageNum() {
+        return Math.max(pageNum, 1);
+    }
+
+    public long getPageSize() {
+        return Math.min(Math.max(pageSize, 1), 200);
+    }
 }
