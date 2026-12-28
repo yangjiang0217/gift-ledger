@@ -50,7 +50,7 @@
         <el-scrollbar
           ref="whoScrollRef"
           class="who-scroll"
-          :height="isPhone ? 'auto' : '58px'"
+          :height="isPhone ? 'auto' : '66px'"
           :wrap-style="whoMask"
           @scroll="onWhoScroll"
           @wheel="onWhoWheel"
@@ -610,7 +610,6 @@ onUnmounted(() => {
   height: auto;
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-snap-type: x proximity;
 }
 
 .who-scroll :deep(.el-scrollbar__bar.is-horizontal) {
@@ -647,7 +646,6 @@ onUnmounted(() => {
   background: #fff;
   text-align: left;
   cursor: pointer;
-  scroll-snap-align: start;
   transition: border-color 0.16s, background 0.16s;
 }
 
@@ -908,6 +906,11 @@ onUnmounted(() => {
 
   .who-head em {
     display: none;
+  }
+
+  /* 手机上手指滑，按卡片吸附一格一格停；电脑上不吸附，滚动条要能一点点走 */
+  .who-scroll :deep(.el-scrollbar__wrap) {
+    scroll-snap-type: x proximity;
   }
 
   .who-item {
