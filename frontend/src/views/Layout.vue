@@ -28,16 +28,6 @@
 
     <div class="body">
       <header class="top">
-        <div class="who">
-          <span class="avatar" :class="avatarIsImage ? '' : avatarPreset">
-            <img v-if="avatarIsImage" :src="avatar" alt="" />
-            <template v-else>{{ initial }}</template>
-          </span>
-          <span class="meta">
-            <span class="nick">{{ user.realName || user.username }}</span>
-            <span class="role" :class="role">{{ roleText }}</span>
-          </span>
-        </div>
         <div class="ops">
           <el-button v-if="canWrite" type="primary" class="quick-add" @click="openQuickRecord">
             ＋ 记一笔
@@ -45,7 +35,23 @@
           <el-button v-if="isAdmin" :loading="backuping" class="backup-btn" @click="backupNow">
             一键备份下载
           </el-button>
-          <el-button text @click="onLogout">退出登录</el-button>
+          <!-- 账号信息按常规做法收到右上角，点开是角色、账号和退出 -->
+          <el-dropdown trigger="click" placement="bottom-end" @command="onUserMenu">
+            <button type="button" class="who" :title="user.realName || user.username">
+              <span class="avatar" :class="avatarIsImage ? '' : avatarPreset">
+                <img v-if="avatarIsImage" :src="avatar" alt="" />
+                <template v-else>{{ initial }}</template>
+              </span>
+              <span class="nick">{{ user.realName || user.username }}</span>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item disabled>{{ roleText }} · {{ user.username }}</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </header>
 
@@ -291,6 +297,11 @@ function onLogout() {
   localStorage.removeItem('user')
   router.replace('/login')
 }
+
+/* 右上角头像菜单：目前只有退出登录 */
+function onUserMenu(cmd) {
+  if (cmd === 'logout') onLogout()
+}
 </script>
 
 <style scoped>
@@ -427,7 +438,8 @@ function onLogout() {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* 账号与操作都在右边，左边留给内容本身 */
+  justify-content: flex-end;
   gap: 12px;
   padding: 12px 24px;
   background: rgba(253, 252, 255, 0.94);
@@ -451,8 +463,32 @@ function onLogout() {
 .who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  max-width: 220px;
+  padding: 3px 9px 3px 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.who:hover {
+  background: #f6f4ff;
+  border-color: var(--line);
+}
+
+.who .avatar {
+  flex: none;
+}
+
+.who .caret {
+  flex: none;
+  font-size: 10px;
+  color: var(--ink-3);
+  transform: translateY(1px);
 }
 
 .who .meta {
@@ -460,6 +496,8 @@ function onLogout() {
 }
 
 .nick {
+  font-size: 13.5px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
