@@ -19,6 +19,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @RequiredArgsConstructor
 public class JwtInterceptor implements HandlerInterceptor {
 
+    /** 续期后的新 token 放在这个响应头里，前端拿到就替换本地存的 */
+    public static final String RENEW_HEADER = "X-Refresh-Token";
+
     private final JwtUtil jwtUtil;
     private final SysUserMapper sysUserMapper;
 
@@ -42,6 +45,17 @@ public class JwtInterceptor implements HandlerInterceptor {
             SysUser user = sysUserMapper.selectById(userId);
             if (user == null || (user.getStatus() != null && user.getStatus() == 0)) {
                 throw new BizException(401, "账号已停用，请联系管理员");
+            }
+            // 密码版本号对不上：说明改过密码或被重置过，这个 token 是改之前的，直接作废
+            int curVersion = user.getPwdVersion() == null ? 0 : user.getPwdVersion();
+            Integer tokenVersion = claims.get("pv", Integer.class);
+            if ((tokenVersion == null ? 0 : tokenVersion) != curVersion) {
+                throw new BizException(401, "密码已修改，请重新登录");
+            }
+            // 滑动续期：快到期了就换一个新的，放在响应头里让前端替换；角色顺手取库里的最新值
+            if (jwtUtil.shouldRenew(claims)) {
+                response.setHeader(RENEW_HEADER,
+                        jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(), curVersion));
             }
             UserContext.set(new CurrentUser(userId, username, role));
             return true;

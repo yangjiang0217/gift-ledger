@@ -70,9 +70,11 @@ async function save() {
   }
   saving.value = true
   try {
-    await changeMyPassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    const res = await changeMyPassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    // 改完密码后端会把别处的会话全部踢掉，这一处用换发的新 token 继续用
+    if (res && res.token) localStorage.setItem('token', res.token)
     close(false)
-    ElMessage.success('密码已修改，下次登录用新密码')
+    ElMessage.success('密码已修改，其它登录的设备已下线')
   } finally {
     saving.value = false
   }

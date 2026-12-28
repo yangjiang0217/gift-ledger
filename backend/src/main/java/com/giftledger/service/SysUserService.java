@@ -8,6 +8,7 @@ import com.giftledger.dto.UserSaveRequest;
 import com.giftledger.entity.SysUser;
 import com.giftledger.mapper.SysUserMapper;
 import com.giftledger.security.CurrentUser;
+import com.giftledger.security.JwtUtil;
 import com.giftledger.security.PermissionGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,6 +27,7 @@ public class SysUserService {
     private final SysUserMapper sysUserMapper;
     private final PasswordEncoder passwordEncoder;
     private final OpLogService opLogService;
+    private final JwtUtil jwtUtil;
 
     /** 随机密码用的字符集：去掉 0O1lI 这类容易看错的 */
     private static final String PWD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -122,9 +124,11 @@ public class SysUserService {
     }
 
     /**
-     * 自己改密码：必须验原密码，改完当前 token 仍然有效
+     * 自己改密码：必须验原密码。
+     * 版本号 +1 会把别处登录的会话全部踢下线，当前这一处换发一个新 token 继续用，
+     * 所以这里返回新 token 交给前端替换。
      */
-    public void changeOwnPassword(ChangePasswordRequest req) {
+    public String changeOwnPassword(ChangePasswordRequest req) {
         CurrentUser me = PermissionGuard.requireLogin();
         SysUser user = sysUserMapper.selectById(me.getUserId());
         if (user == null) {
@@ -137,10 +141,12 @@ public class SysUserService {
             throw new BizException("新密码不能和原密码一样");
         }
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        user.setPwdVersion(nextPwdVersion(user.getPwdVersion()));
         sysUserMapper.updateById(user);
         // 只记“改过密码”，绝不留明文
         opLogService.record(OpLogService.PASSWORD_CHANGE, "USER", user.getId(),
-                "修改本人密码：" + safe(user.getUsername()));
+                "修改本人密码：" + safe(user.getUsername()) + "，其它已登录的会话下线");
+        return jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(), user.getPwdVersion());
     }
 
     /**
@@ -158,11 +164,18 @@ public class SysUserService {
         }
         String plain = randomPassword();
         exist.setPasswordHash(passwordEncoder.encode(plain));
+        // 被重置的人，之前登录的会话全部作废，得用新密码重新登录
+        exist.setPwdVersion(nextPwdVersion(exist.getPwdVersion()));
         sysUserMapper.updateById(exist);
         // 随机密码本身不进日志，只记给谁重置过
         opLogService.record(OpLogService.USER_RESET_PASSWORD, "USER", exist.getId(),
-                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
+                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "），已登录会话下线");
         return plain;
+    }
+
+    /** 密码版本号：每次改密码/被重置都 +1，旧 token 里的版本号对不上就失效 */
+    private Integer nextPwdVersion(Integer current) {
+        return (current == null ? 0 : current) + 1;
     }
 
     /** 12 位随机密码，保证大小写字母与数字各至少一个 */

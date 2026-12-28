@@ -315,9 +315,11 @@ async function savePwd() {
   }
   saving.value = true
   try {
-    await changeMyPassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
+    const res = await changeMyPassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
+    // 改完密码后端会把别处的会话全部踢掉，这一处用换发的新 token 继续用
+    if (res && res.token) localStorage.setItem('token', res.token)
     pwdVisible.value = false
-    ElMessage.success('密码已修改，下次登录用新密码')
+    ElMessage.success('密码已修改，其它登录的设备已下线')
   } finally {
     saving.value = false
   }

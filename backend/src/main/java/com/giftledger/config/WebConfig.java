@@ -29,6 +29,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOriginPatterns("*")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
+                // 续期的新 token 走响应头，跨域时必须显式放出来，否则前端读不到
+                .exposedHeaders(JwtInterceptor.RENEW_HEADER)
                 .allowCredentials(true)
                 .maxAge(3600);
     }

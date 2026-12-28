@@ -20,7 +20,9 @@ mybatis-plus:
 
 jwt:
   secret: ${JWT_SECRET:gift-ledger-dev-secret-key-please-change-in-production-0123456789}
-  expiration-ms: 7200000
+  # 有效期 10 分钟；剩余不足 5 分钟时有请求就换发新 token（滑动续期）
+  expiration-ms: ${JWT_EXPIRATION_MS:600000}
+  renew-threshold-ms: ${JWT_RENEW_THRESHOLD_MS:300000}
 
 logging:
   level:

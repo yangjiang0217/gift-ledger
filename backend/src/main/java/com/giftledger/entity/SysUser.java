@@ -35,6 +35,9 @@ public class SysUser {
     /** 头像：预置头像标识（如 g1）或自定义图片的 dataURL，空表示用姓名首字 */
     private String avatar;
 
+    /** 密码版本号：改密码或被管理员重置时 +1，旧 token 里的版本号一对不上就失效 */
+    private Integer pwdVersion;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

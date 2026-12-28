@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -42,11 +43,10 @@ public class UserController {
         return Result.ok(sysUserService.updateProfile(req));
     }
 
-    /** 自己改密码，需要原密码 */
+    /** 自己改密码，需要原密码；改完旧 token 全部作废，返回一个换发的新 token 给当前会话用 */
     @PutMapping("/me/password")
-    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
-        sysUserService.changeOwnPassword(req);
-        return Result.ok();
+    public Result<Map<String, String>> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        return Result.ok(Map.of("token", sysUserService.changeOwnPassword(req)));
     }
 
     /** 管理员重置密码：系统随机生成，明文只回这一次，由管理员转告本人 */

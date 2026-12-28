@@ -43,7 +43,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BizException(403, "账号已停用，请联系管理员");
         }
 
-        String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole());
+        String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(), user.getPwdVersion());
 
         LoginResponse resp = new LoginResponse();
         resp.setToken(token);
