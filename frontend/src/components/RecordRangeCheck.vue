@@ -7,7 +7,6 @@
     width="760px"
     append-to-body
     @update:modelValue="close"
-    @open="onOpen"
   >
     <p class="lead">
       纸本上是「第几页第几条」，这里就按<strong>发生日期从早到晚</strong>编号（同一天按录入先后），
@@ -182,12 +181,21 @@ function prevPage() {
   }, 900)
 }
 
-/* 每次打开都从第一段开始，且把越界的旧区间重置，免得上次填的数字带过来 */
+/* 每次打开都从第一段开始，且把越界的旧区间重置，免得上次填的数字带过来。
+   不能只靠 el-dialog 的 open 事件：弹窗是 v-if 挂载的，初始就处于打开状态，open 不一定触发，
+   结果就是弹窗打开却一条没查（显示「共 0 条」）。这里直接跟着 modelValue 走。 */
 function onOpen() {
   startNo.value = 1
   endNo.value = 20
   load()
 }
+
+watch(
+  () => props.modelValue,
+  (v) => {
+    if (v) onOpen()
+  }
+)
 
 async function load() {
   loading.value = true
@@ -196,6 +204,8 @@ async function load() {
       keyword: props.filter.keyword || '',
       direction: props.filter.direction || '',
       contactId: props.filter.contactId || '',
+      /* 页面在人情/借还哪一档，核对就只数那一档，条数才对得上 */
+      recordKind: props.filter.recordKind || '',
       startNo: startNo.value,
       endNo: endNo.value
     })
