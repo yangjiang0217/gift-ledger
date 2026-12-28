@@ -93,14 +93,14 @@ const query = reactive({
   action: ''
 })
 
-const actionOptions = [
+/* 日志里可能出现过的动作，用来给每行打标签（历史库里还有删除留下的旧日志） */
+const ACTION_LABELS = [
   { value: 'AUTH_LOGIN', label: '登录成功' },
   { value: 'AUTH_LOGIN_FAIL', label: '登录失败' },
   { value: 'RECORD_CREATE', label: '新增往来' },
   { value: 'RECORD_UPDATE', label: '修改往来' },
   { value: 'RECORD_VOID', label: '作废往来' },
   { value: 'RECORD_RESTORE', label: '恢复往来' },
-  /* 保留：旧库里可能还有删除留下的历史日志 */
   { value: 'RECORD_DELETE', label: '删除往来（旧）' },
   { value: 'RECORD_EXPORT', label: '导出往来' },
   { value: 'CONTACT_CREATE', label: '新增对象' },
@@ -118,7 +118,11 @@ const actionOptions = [
   { value: 'SYSTEM_NOTE', label: '系统说明' }
 ]
 
-const actionText = (code) => actionOptions.find((a) => a.value === code)?.label || code || '操作'
+/* 筛选里不再给「删除往来」：往来现在只作废、不删除，这条留着只会误导；
+   旧日志照样能按标签显示 */
+const actionOptions = ACTION_LABELS.filter((a) => a.value !== 'RECORD_DELETE')
+
+const actionText = (code) => ACTION_LABELS.find((a) => a.value === code)?.label || code || '操作'
 
 /* 动作用颜色分组，扫一眼就知道是哪一类 */
 function actionTone(code) {
