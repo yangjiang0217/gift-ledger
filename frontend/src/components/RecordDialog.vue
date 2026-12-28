@@ -220,6 +220,8 @@ const saving = ref(false)
 const sessionCount = ref(0)
 const contactSel = ref(null)
 const contacts = ref([])
+/* 编辑已有记录时，这条记录的对象不一定落在首页 20 个候选里，单独留住它 */
+const fixedContact = ref(null)
 const contactLoading = ref(false)
 const contactKeyword = ref('')
 let contactTimer = null
@@ -284,9 +286,13 @@ async function searchContacts(kw) {
   contactLoading.value = true
   contactTimer = setTimeout(async () => {
     try {
-      contacts.value = await contactOptions(kw || '', 20)
+      let list = await contactOptions(kw || '', 20)
+      if (fixedContact.value && !list.some((c) => c.id === fixedContact.value.id)) {
+        list = [fixedContact.value, ...list]
+      }
+      contacts.value = list
     } catch (e) {
-      contacts.value = []
+      contacts.value = fixedContact.value ? [fixedContact.value] : []
     } finally {
       contactLoading.value = false
     }
@@ -317,6 +323,15 @@ function onOpen() {
     version: null
   }
   Object.assign(form, props.record ? { ...base, ...props.record } : base)
+  /* 编辑时先把这条记录自带的对象名/地址塞进候选，免得下拉框回显成一串 ID */
+  fixedContact.value =
+    props.record && props.record.contactId
+      ? {
+          id: props.record.contactId,
+          name: props.record.contactName || '未命名对象',
+          address: props.record.contactAddress || ''
+        }
+      : null
   sessionCount.value = 0
   searchContacts('')
 }
