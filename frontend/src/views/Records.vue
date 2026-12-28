@@ -62,10 +62,9 @@
     </div>
     </div>
 
-    <div ref="listRef" class="panel list-panel">
+    <div ref="listRef" class="panel list-panel" :class="{ loading }">
       <el-table
         v-if="list.length || loading"
-        v-loading="loading"
         :data="list"
         row-key="id"
         class="record-table desk-table"
@@ -123,13 +122,13 @@
 
         <el-table-column v-if="!narrow" label="明细" min-width="92" class-name="hide-sm">
           <template #default="{ row }">
-            <span class="sub-text">{{ row.giftContent || '—' }}</span>
+            <span class="sub-text" :title="row.giftContent || ''">{{ row.giftContent || '—' }}</span>
           </template>
         </el-table-column>
 
         <el-table-column v-if="!narrow" label="备注" min-width="88" class-name="hide-sm">
           <template #default="{ row }">
-            <span class="sub-text">{{ row.remark || '—' }}</span>
+            <span class="sub-text" :title="row.remark || ''">{{ row.remark || '—' }}</span>
           </template>
         </el-table-column>
 
@@ -571,6 +570,15 @@ onUnmounted(() => {
   padding: 4px 16px 14px;
 }
 
+/* 翻页时列表淡淡变浅，不铺白底遮罩，免得整块闪一下 */
+.list-panel :deep(.el-table__body-wrapper) {
+  transition: opacity 0.12s ease;
+}
+
+.list-panel.loading :deep(.el-table__body-wrapper) {
+  opacity: 0.45;
+}
+
 .date-cell {
   color: var(--ink-2);
 }
@@ -686,8 +694,13 @@ onUnmounted(() => {
 }
 
 .sub-text {
+  display: block;
   color: var(--ink-3);
   font-size: 13px;
+  /* 只占一行：明细/备注一换行，整张表就比别的页高一截，翻页会上下跳 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .m-list {

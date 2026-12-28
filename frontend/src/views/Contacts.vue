@@ -28,7 +28,7 @@
       </div>
     </div>
 
-    <div ref="gridRef" v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
+    <div ref="gridRef" class="grid" :class="{ 'no-pager': total <= pageSize, loading }">
       <article
         v-for="row in list"
         :key="row.id"
@@ -365,7 +365,21 @@ onUnmounted(() => {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
-  transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+  /* 卡片定高：有的对象有统计条、有备注，有的没有，不定高的话每页总高都不一样，翻页会上下跳 */
+  min-height: 197px;
+  transition: opacity 0.12s ease, box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+}
+
+/* 翻页时卡片淡淡变浅，不铺白底遮罩，免得整块闪一下 */
+.grid.loading .person-card {
+  opacity: 0.45;
+}
+
+@media (max-width: 768px) {
+  /* 手机单列、分页条钉在底部，卡片不用定高，避免底下多出一截空白 */
+  .person-card {
+    min-height: 0;
+  }
 }
 
 /* 停用的对象弱化显示，一眼能区分但不消失 */

@@ -102,10 +102,9 @@
       </div>
     </div>
 
-    <div class="panel list-panel">
+    <div class="panel list-panel" :class="{ loading }">
       <el-table
         v-if="list.length || loading"
-        v-loading="loading"
         :data="list"
         row-key="id"
         class="debt-table desk-table"
@@ -148,7 +147,7 @@
 
         <el-table-column v-if="!narrow" label="备注" min-width="200">
           <template #default="{ row }">
-            <span class="sub-text">{{ row.remark || '—' }}</span>
+            <span class="sub-text" :title="row.remark || ''">{{ row.remark || '—' }}</span>
           </template>
         </el-table-column>
 
@@ -1037,8 +1036,22 @@ onUnmounted(() => {
 }
 
 .sub-text {
+  display: block;
   color: var(--ink-3);
   font-size: 13px;
+  /* 备注只占一行：换行会把整张表撑高，翻页时列表跟着跳 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 翻页时列表淡淡变浅，不铺白底遮罩，免得整块闪一下 */
+.list-panel :deep(.el-table__body-wrapper) {
+  transition: opacity 0.12s ease;
+}
+
+.list-panel.loading :deep(.el-table__body-wrapper) {
+  opacity: 0.45;
 }
 
 :deep(.row-voided) {
