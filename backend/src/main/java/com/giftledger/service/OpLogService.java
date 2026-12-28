@@ -51,6 +51,7 @@ public class OpLogService {
     public static final String PROFILE_UPDATE = "PROFILE_UPDATE";
     public static final String PASSWORD_CHANGE = "PASSWORD_CHANGE";
     public static final String BACKUP_DOWNLOAD = "BACKUP_DOWNLOAD";
+    public static final String RECORD_IMPORT = "RECORD_IMPORT";
 
     public static final int OK = 1;
     public static final int FAIL = 0;

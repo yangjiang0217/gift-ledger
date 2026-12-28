@@ -13,3 +13,11 @@ export const changeRecordStatus = (id, status) =>
 /* 借还：流水分页走记录表（recordKind=debt），余额单独算一份 */
 export const pageDebts = (params) => request.get('/debts', { params })
 export const debtSummary = () => request.get('/debts/summary')
+
+/* Excel 导入：一行一笔往来，后端按手工录入的方式逐条建档记账 */
+export const importRecords = (file) => {
+  const form = new FormData()
+  form.append('file', file)
+  // 几百上千行要逐条建档、记账，给足时间，别在默认 30 秒上断掉
+  return request.post('/records/import', form, { timeout: 300000 })
+}

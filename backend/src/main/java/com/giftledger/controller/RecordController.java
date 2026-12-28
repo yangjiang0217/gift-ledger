@@ -1,13 +1,17 @@
 package com.giftledger.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.giftledger.common.BizException;
 import com.giftledger.common.Result;
+import com.giftledger.dto.ImportResultVO;
 import com.giftledger.dto.RangeCheckVO;
 import com.giftledger.dto.RecordQuery;
 import com.giftledger.dto.RecordSaveRequest;
 import com.giftledger.entity.GiftRecord;
+import com.giftledger.service.RecordImportService;
 import com.giftledger.service.RecordService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class RecordController {
 
+    private final RecordImportService recordImportService;
     private final RecordService recordService;
 
     @GetMapping
@@ -48,5 +53,16 @@ public class RecordController {
     public Result<Void> changeStatus(@PathVariable Long id, @RequestParam Integer status) {
         recordService.changeStatus(id, status);
         return Result.ok();
+    }
+
+    /**
+     * 导入 Excel：一行一笔往来，逐条按手工录入的方式建档与记账
+     */
+    @PostMapping("/import")
+    public Result<ImportResultVO> importExcel(@RequestParam("file") MultipartFile file) throws Exception {
+        if (file == null || file.isEmpty()) {
+            throw new BizException("请选择要导入的 Excel 文件");
+        }
+        return Result.ok(recordImportService.importExcel(file.getInputStream(), file.getOriginalFilename()));
     }
 }

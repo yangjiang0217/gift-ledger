@@ -12,6 +12,7 @@
       <div class="head-ops">
         <el-button @click="rangeVisible = true">区间核对</el-button>
         <el-button @click="onExport">导出 Excel</el-button>
+        <el-button v-if="writable" @click="importVisible = true">导入 Excel</el-button>
       </div>
     </div>
 
@@ -238,6 +239,9 @@
         recordKind: query.recordKind
       }"
     />
+
+    <!-- 导入 Excel：一行一笔，后端按手工录入的方式逐条建档记账 -->
+    <RecordImportDialog v-if="importVisible" v-model="importVisible" @imported="onImported" />
   </div>
 </template>
 
@@ -252,6 +256,7 @@ import { exportRecords, saveBlob } from '../api/backup'
 /* 记账弹窗抽成公共组件：记录页用，手机中间按钮也用它，随时能记 */
 import RecordDialog from '../components/RecordDialog.vue'
 import RecordRangeCheck from '../components/RecordRangeCheck.vue'
+import RecordImportDialog from '../components/RecordImportDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -275,6 +280,9 @@ const query = reactive({
 })
 const dialogVisible = ref(false)
 const rangeVisible = ref(false)
+
+/* 导入 Excel：一行一笔往来，导完列表、对象下拉和统计都要跟着变 */
+const importVisible = ref(false)
 const editing = ref(null)
 
 /* 同名对象靠地址区分，下拉里把地址一起显示 */
@@ -387,6 +395,13 @@ async function onExport() {
   const blob = await exportRecords({ ...query })
   saveBlob(blob, '人情记录.xlsx')
   ElMessage.success('已导出')
+}
+
+/* 导完一批：回到第一页看新数据；对象和记录都可能变了，顺手通知别处刷新 */
+function onImported() {
+  query.pageNum = 1
+  load()
+  window.dispatchEvent(new Event('gift:records-changed'))
 }
 
 /* 统计页「查看 TA 的全部往来」、对象页点某个人，都从地址栏带对象进来 */
