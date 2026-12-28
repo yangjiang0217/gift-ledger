@@ -619,6 +619,32 @@ function onUserMenu(cmd) {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 电脑端整页滚的页面（统计汇总、用户管理）：滚动条跟列表页一个调子，
+     细、浅灰半透明、悬停加深，别用浏览器默认那条灰块 */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+}
+
+.content::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.content::-webkit-scrollbar-thumb {
+  background: rgba(144, 147, 153, 0.32);
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+}
+
+.content:hover::-webkit-scrollbar-thumb {
+  background: rgba(144, 147, 153, 0.5);
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
 
 .content-inner {
