@@ -290,9 +290,8 @@ function onNarrowResize() {
   isPhone.value = window.innerWidth <= 768
 }
 
-/* 安卓风格的两侧淡出边：内容在边缘渐隐（fading edge），不是压一层灰影 */
+/* 安卓风格的两侧淡出边：内容在边缘渐隐（fading edge），不是压一层灰影。电脑手机同一套 */
 const whoMask = computed(() => {
-  if (!isPhone.value) return {}
   const l = whoAtStart.value ? 0 : 30
   const r = whoAtEnd.value ? 0 : 30
   if (!l && !r) return {}
@@ -566,15 +565,25 @@ onUnmounted(() => {
   color: var(--ink-3);
 }
 
+/* 按对象余额：横着排一条，滑到头用 30px 边缘淡出提示，跟手机同一套逻辑，不占纵向空间 */
 .who-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  display: flex;
   gap: 8px;
-  max-height: 232px;
-  overflow-y: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.who-list::-webkit-scrollbar {
+  display: none;
 }
 
 .who-item {
+  flex: 0 0 auto;
+  width: 214px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -584,6 +593,7 @@ onUnmounted(() => {
   background: #fff;
   text-align: left;
   cursor: pointer;
+  scroll-snap-align: start;
   transition: border-color 0.16s, background 0.16s;
 }
 
@@ -824,16 +834,9 @@ onUnmounted(() => {
     display: none;
   }
 
-  /* 余额改成横向滑的卡片条，不占纵向空间 */
+  /* 手机上再压一层：挂片收成胶囊，宽度跟着内容走 */
   .who-list {
-    display: flex;
-    gap: 8px;
-    max-height: none;
-    overflow-x: auto;
-    overflow-y: hidden;
     padding-bottom: 4px;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
   }
 
   .who-list::-webkit-scrollbar {
@@ -859,6 +862,7 @@ onUnmounted(() => {
 
   .who-item {
     flex: 0 0 auto;
+    width: auto;
     min-width: 0;
     gap: 6px;
     padding: 5px 9px;
