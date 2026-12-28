@@ -91,8 +91,19 @@ body {
   line-height: 1.6;
 }
 
-/* 数字统一用等宽感字型，金额列对齐更整齐 */
-.num {
+/* 全站滚动条统一口径：只留一根细滑块，两头的三角按钮一律不画。
+   自定义了 ::-webkit-scrollbar 的元素，Chromium 默认会在两端补上箭头按钮，这里统一抹掉 */
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* 数字统一用等宽感字型，金额列对齐更整齐 */.num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum';
 }
