@@ -219,7 +219,9 @@
       </div>
     </div>
 
+    <!-- 关掉就整块卸掉：el-dialog 关后会留一层透明遮罩在页面上，挡住后面的点击 -->
     <RecordDialog
+      v-if="dialogVisible"
       v-model="dialogVisible"
       :record="editing"
       :default-contact-id="query.contactId"

@@ -1,0 +1,15 @@
+# 本地部署专用：jar 已在宿主机编译好，这里只装运行时
+# 远端/CI 仍用 Dockerfile（多阶段 maven 构建），两者互不影响
+FROM eclipse-temurin:17-jre
+
+# 安装 mysql 客户端，提供 mysqldump 用于网页一键备份
+RUN apt-get update && apt-get install -y --no-install-recommends default-mysql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY target/gift-ledger-backend-1.0.0.jar /app/app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]

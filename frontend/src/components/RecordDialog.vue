@@ -2,11 +2,18 @@
   <el-dialog
     :model-value="modelValue"
     class="record-dialog"
-    :title="form.id ? (isGift ? '编辑往来' : '编辑借还') : isGift ? '记一笔' : '记一笔借还'"
     width="480px"
-    @update:model-value="(v) => emit('update:modelValue', v)"
+    :show-close="false"
+    :close-on-press-escape="false"
     @open="onOpen"
   >
+    <!-- 关窗自己接管：Element 自带的 × 和 Esc 在这个版本里不会回传 modelValue -->
+    <template #header>
+      <div class="dlg-head">
+        <span class="dlg-head-t">{{ dialogTitle }}</span>
+        <button type="button" class="dlg-x" aria-label="关闭此对话框" @click="closeSelf">✕</button>
+      </div>
+    </template>
     <el-form :model="form" label-width="80px">
       <!-- 亲友间的钱和人情的礼是两套账：这里选一次，录入字段跟着变 -->
       <div v-if="!form.id" class="kind-switch">
@@ -133,8 +140,8 @@
           本次已录 <b>{{ sessionCount }}</b> 条 · 下一条按「{{ isGift ? form.direction : debtLabel(form.debtSubType) }}」记
         </span>
         <span class="grow"></span>
-        <el-button @click="emit('update:modelValue', false)">{{ form.id ? '取消' : '完成' }}</el-button>
-        <el-button v-if="!form.id" ref="saveBtn" type="primary" :loading="saving" @click="onSave">
+        <el-button @click="closeSelf">{{ form.id ? '取消' : '完成' }}</el-button>
+        <el-button v-if="!form.id" type="primary" :loading="saving" @click="onSave">
           保存并下一条
         </el-button>
         <el-button v-else type="primary" :loading="saving" @click="onSave">保存</el-button>
@@ -143,7 +150,15 @@
   </el-dialog>
 
   <!-- 记账当口就能补建档：对象常常是第一次往来 -->
-  <el-dialog v-model="newContactVisible" title="新建往来对象" width="400px" append-to-body class="quick-contact">
+  <el-dialog
+    v-if="newContactVisible"
+    :model-value="true"
+    title="新建往来对象"
+    width="400px"
+    append-to-body
+    class="quick-contact"
+    @update:modelValue="closeQuickContact"
+  >
     <el-form :model="newContact" label-width="60px">
       <el-form-item label="姓名">
         <el-input v-model="newContact.name" placeholder="如：张三" />
@@ -157,14 +172,14 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="newContactVisible = false">取消</el-button>
+      <el-button @click="closeQuickContact">取消</el-button>
       <el-button type="primary" :loading="newContactSaving" @click="onSaveQuickContact">保存并选中</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
-import { computed, reactive, ref, nextTick } from 'vue'
+import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
 import { contactOptions, createContact } from '../api/contact'
@@ -179,11 +194,31 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 
+/* 关闭统一走这里：自己改父级的 visible，不依赖 el-dialog 的关闭回调 */
+function closeSelf() {
+  emit('update:modelValue', false)
+}
+
+/* Esc 也自己听：Element 的 Esc 关闭同样回传不到父级 */
+function onKeydown(e) {
+  if (e.key !== 'Escape' || !props.modelValue) return
+  if (newContactVisible.value) {
+    closeQuickContact()
+    return
+  }
+  closeSelf()
+}
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  // v-if 挂载时 el-dialog 的 open 事件不会再发，这里补一次初始化
+  if (props.modelValue) onOpen()
+})
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+
 const saving = ref(false)
 /* 连续录入：一轮下来记了几条，关窗清零 */
 const sessionCount = ref(0)
 const contactSel = ref(null)
-const saveBtn = ref(null)
 const contacts = ref([])
 const contactLoading = ref(false)
 const contactKeyword = ref('')
@@ -217,6 +252,9 @@ const form = reactive({
 })
 
 const isGift = computed(() => form.recordKind !== 'debt')
+const dialogTitle = computed(() =>
+  form.id ? (isGift.value ? '编辑往来' : '编辑借还') : isGift.value ? '记一笔' : '记一笔借还'
+)
 
 function debtLabel(sub) {
   const t = debtTypes.find((x) => x.value === sub)
@@ -293,6 +331,10 @@ function openQuickContact() {
   newContactVisible.value = true
 }
 
+function closeQuickContact() {
+  newContactVisible.value = false
+}
+
 async function onSaveQuickContact() {
   if (!newContact.name || !newContact.name.trim()) {
     ElMessage.warning('请先填姓名')
@@ -300,14 +342,17 @@ async function onSaveQuickContact() {
   }
   newContactSaving.value = true
   try {
-    const created = await createContact({
+    const payload = {
       name: newContact.name.trim(),
       address: newContact.address || '',
       remark: newContact.remark || ''
-    })
+    }
+    // 真实后端只回新建的 id，演示层回整条对象，两种都要认，否则提示里会是 undefined
+    const ret = await createContact(payload)
+    const created = ret && typeof ret === 'object' && ret.id ? ret : { id: ret, ...payload, status: 1 }
     contacts.value = [created, ...contacts.value.filter((c) => c.id !== created.id)]
     form.contactId = created.id
-    newContactVisible.value = false
+    closeQuickContact()
     ElMessage.success(`已建档并选中「${created.name}」`)
   } catch (e) {
     // 同名未填地址、同名同地址等冲突由后端返回原因，拦截器已提示
@@ -316,14 +361,10 @@ async function onSaveQuickContact() {
   }
 }
 
-/* 选完对象就把焦点交到「保存并下一条」，敲回车直接进下一条；
-   对象在表单最下面，正好是“最后一步”，键盘流不会串到下拉上 */
+/* 对象已挪到表单最上面，选完只是第一步，后面还有日期、事由、金额要填；
+   这里不再把焦点抢到「保存并下一条」，免得顺手回车保存掉半张表单 */
 function onContactPicked() {
-  if (form.id) return
-  nextTick(() => {
-    const el = saveBtn.value && saveBtn.value.$el
-    if (el && el.focus) el.focus()
-  })
+  // 无需额外动作：表单本身会保持用户当前焦点位置
 }
 
 async function onSave() {
@@ -391,6 +432,38 @@ async function onSave() {
 </script>
 
 <style scoped>
+/* 自绘的弹窗标题栏：左边标题、右边关窗 */
+.dlg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dlg-head-t {
+  font-weight: 650;
+  font-size: 16px;
+  color: var(--text-1, #221a3d);
+}
+
+.dlg-x {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3, #8b86a3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.dlg-x:hover {
+  background: var(--brand-soft, #efeafd);
+  color: var(--brand, #6c5ce7);
+}
+
 .reason-wrap,
 .amount-wrap {
   width: 100%;

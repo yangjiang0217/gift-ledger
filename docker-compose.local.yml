@@ -1,0 +1,8 @@
+# 本地部署覆盖：后端用预编译 jar 打包（backend/Dockerfile.runtime），
+# 不在容器里跑 maven。用法：
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.runtime

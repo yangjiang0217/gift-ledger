@@ -1,11 +1,12 @@
 <template>
   <el-dialog
+    v-if="modelValue"
     :model-value="modelValue"
     class="range-dialog"
     title="条目区间核对"
     width="760px"
     append-to-body
-    @update:model-value="close"
+    @update:modelValue="close"
     @open="onOpen"
   >
     <p class="lead">

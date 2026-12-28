@@ -102,7 +102,7 @@
       />
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑对象' : '新增对象'" width="420px">
+    <el-dialog v-if="dialogVisible" v-model="dialogVisible" :title="form.id ? '编辑对象' : '新增对象'" width="420px">
       <el-form :model="form" label-width="60px">
         <el-form-item label="姓名">
           <el-input v-model="form.name" placeholder="如：张三" />

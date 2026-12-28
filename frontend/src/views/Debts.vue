@@ -221,6 +221,7 @@
     </div>
 
     <RecordDialog
+      v-if="dialogVisible"
       v-model="dialogVisible"
       :record="editing"
       :default-contact-id="query.contactId"

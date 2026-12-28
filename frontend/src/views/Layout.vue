@@ -126,7 +126,7 @@
   </div>
 
   <!-- 随时可记账：两个外壳共用同一个弹窗 -->
-  <RecordDialog v-model="quickRecordOpen" @saved="onQuickSaved" />
+  <RecordDialog v-if="quickRecordOpen" v-model="quickRecordOpen" @saved="onQuickSaved" />
 </template>
 
 <script setup>

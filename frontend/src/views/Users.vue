@@ -71,7 +71,7 @@
       <el-empty v-if="!loading && !list.length" :image-size="70" description="还没有其他用户" />
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '新增用户'" width="420px">
+    <el-dialog v-if="dialogVisible" v-model="dialogVisible" :title="form.id ? '编辑用户' : '新增用户'" width="420px">
       <el-form :model="form" label-width="90px">
         <el-form-item label="账号">
           <el-input v-model="form.username" :disabled="!!form.id" placeholder="登录账号" />
@@ -97,7 +97,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="resetVisible" title="新的登录密码" width="420px">
+    <el-dialog v-if="resetVisible" v-model="resetVisible" title="新的登录密码" width="420px">
       <p class="reset-lead">
         「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码已重置，旧密码立刻作废。
       </p>

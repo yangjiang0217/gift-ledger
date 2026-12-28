@@ -101,7 +101,7 @@
     <p class="foot">人情账本 · 家里自己用的小账本</p>
 
     <!-- 换头像 -->
-    <el-dialog v-model="avatarVisible" title="换头像" class="me-dialog" width="400px">
+    <el-dialog v-if="avatarVisible" v-model="avatarVisible" title="换头像" class="me-dialog" width="400px">
       <p class="dlg-lead">挑个颜色，或者传一张自己的照片。照片会压到 192×192 存在账本里，备份时一起带走。</p>
       <div class="avatar-grid">
         <button
@@ -141,7 +141,7 @@
     </el-dialog>
 
     <!-- 改姓名 -->
-    <el-dialog v-model="nameVisible" title="改姓名" class="me-dialog" width="380px">
+    <el-dialog v-if="nameVisible" v-model="nameVisible" title="改姓名" class="me-dialog" width="380px">
       <el-input v-model="draftName" maxlength="20" show-word-limit placeholder="如：爸爸" />
       <p class="dlg-note">这个名字只在账本里显示，用来区分谁记的账。</p>
       <template #footer>
@@ -151,7 +151,7 @@
     </el-dialog>
 
     <!-- 改密码 -->
-    <el-dialog v-model="pwdVisible" title="改密码" class="me-dialog" width="380px">
+    <el-dialog v-if="pwdVisible" v-model="pwdVisible" title="改密码" class="me-dialog" width="380px">
       <el-form label-position="top">
         <el-form-item label="原密码">
           <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="现在用的密码" />
