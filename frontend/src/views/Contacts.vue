@@ -47,6 +47,8 @@
               {{ row.address || '未填地址' }}
             </span>
           </div>
+          <!-- 备注贴着卡片右边、跟姓名同一行，不再单独占一行正文 -->
+          <span v-if="row.remark" class="remark" :title="row.remark">{{ row.remark }}</span>
         </header>
 
         <div v-if="statsMap[row.id]" class="stat-row">
@@ -60,8 +62,6 @@
             送 <b class="num">¥{{ fmt(statsMap[row.id].totalOut) }}</b>
           </span>
         </div>
-
-        <p v-if="row.remark" class="remark">{{ row.remark }}</p>
 
         <footer class="actions">
           <el-button link type="primary" class="open-records" @click.stop="goRecords(row)">
@@ -450,7 +450,7 @@ onUnmounted(() => {
 
 .head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 
@@ -469,6 +469,7 @@ onUnmounted(() => {
 
 .ident {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -523,9 +524,13 @@ onUnmounted(() => {
   color: var(--accent);
 }
 
+/* 备注：贴在卡片右上角，跟姓名同一行，长了就省略、悬停看全 */
 .remark {
-  margin: 0;
+  margin: 0 0 0 auto;
+  flex: none;
+  max-width: 44%;
   font-size: 12.5px;
+  line-height: 1.4;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
