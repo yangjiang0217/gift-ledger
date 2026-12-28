@@ -629,9 +629,9 @@ function onUserMenu(cmd) {
   overflow-y: auto;
   overscroll-behavior: contain;
   /* 电脑端整页滚的页面（统计汇总、用户管理）：滚动条跟列表页一个调子，
-     细、浅灰半透明、悬停加深，别用浏览器默认那条灰块 */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+     细、浅灰半透明、悬停加深，别用浏览器默认那条灰块。
+     这里不能再写 scrollbar-width / scrollbar-color：Chromium 一旦认了这两个标准属性，
+     就会丢掉下面的 ::-webkit-scrollbar 自定义，回退成系统滚动条（两端还带上下箭头） */
 }
 
 .content::-webkit-scrollbar {

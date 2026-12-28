@@ -380,8 +380,8 @@ onMounted(load)
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+    /* 不要写 scrollbar-width / scrollbar-color：Chromium 认了标准属性就会丢掉
+       下面的 ::-webkit-scrollbar 自定义，回退成带上下箭头的系统滚动条 */
   }
 
   .log-panel::-webkit-scrollbar {
