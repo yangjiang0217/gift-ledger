@@ -119,6 +119,23 @@ body {
   color: var(--ink-3);
 }
 
+/* 电脑端的栏目名已经在顶栏上，正文里不再重复一遍大标题（手机端顶栏没有名字，仍用这行标题） */
+@media (min-width: 769px) {
+  .page-head .page-title {
+    display: none;
+  }
+
+  /* 只剩一行说明和本页按钮，按中线对齐，别一边高一边低 */
+  .page-head {
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .page-sub {
+    margin-top: 0;
+  }
+}
+
 /* 面板 */
 .panel {
   background: var(--panel);

@@ -7,14 +7,14 @@ const routes = [
     component: () => import('../views/Layout.vue'),
     redirect: '/stats',
     children: [
-      { path: 'records', name: 'Records', component: () => import('../views/Records.vue') },
+      { path: 'records', name: 'Records', component: () => import('../views/Records.vue'), meta: { title: '往来记录' } },
       /* 借还和人情是两套账，各占一个页面 */
-      { path: 'debts', name: 'Debts', component: () => import('../views/Debts.vue') },
-      { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue') },
-      { path: 'stats', name: 'Stats', component: () => import('../views/Stats.vue') },
-      { path: 'users', name: 'Users', component: () => import('../views/Users.vue') },
-      { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue') },
-      { path: 'me', name: 'Me', component: () => import('../views/MobileMe.vue') }
+      { path: 'debts', name: 'Debts', component: () => import('../views/Debts.vue'), meta: { title: '借还' } },
+      { path: 'contacts', name: 'Contacts', component: () => import('../views/Contacts.vue'), meta: { title: '往来对象' } },
+      { path: 'stats', name: 'Stats', component: () => import('../views/Stats.vue'), meta: { title: '人情概览' } },
+      { path: 'users', name: 'Users', component: () => import('../views/Users.vue'), meta: { title: '用户管理' } },
+      { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue'), meta: { title: '操作日志' } },
+      { path: 'me', name: 'Me', component: () => import('../views/MobileMe.vue'), meta: { title: '我的' } }
     ]
   }
 ]

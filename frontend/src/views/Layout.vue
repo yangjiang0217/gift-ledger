@@ -28,30 +28,34 @@
 
     <div class="body">
       <header class="top">
-        <div class="ops">
-          <el-button v-if="canWrite" type="primary" class="quick-add" @click="openQuickRecord">
-            ＋ 记一笔
-          </el-button>
-          <el-button v-if="isAdmin" :loading="backuping" class="backup-btn" @click="backupNow">
-            一键备份下载
-          </el-button>
-          <!-- 账号信息按常规做法收到右上角，点开是角色、账号和退出 -->
-          <el-dropdown trigger="click" placement="bottom-end" @command="onUserMenu">
-            <button type="button" class="who" :title="user.realName || user.username">
-              <span class="avatar" :class="avatarIsImage ? '' : avatarPreset">
-                <img v-if="avatarIsImage" :src="avatar" alt="" />
-                <template v-else>{{ initial }}</template>
-              </span>
-              <span class="nick">{{ user.realName || user.username }}</span>
-              <span class="caret" aria-hidden="true">▾</span>
-            </button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item disabled>{{ roleText }} · {{ user.username }}</el-dropdown-item>
-                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+        <div class="top-inner">
+          <!-- 当前栏目名放在顶栏左边，和右边那组操作凑成一行，不再是一条左空右满的带子 -->
+          <h1 class="top-title">{{ pageTitle }}</h1>
+          <div class="ops">
+            <el-button v-if="canWrite" type="primary" class="quick-add" @click="openQuickRecord">
+              ＋ 记一笔
+            </el-button>
+            <el-button v-if="isAdmin" :loading="backuping" class="backup-btn" @click="backupNow">
+              一键备份下载
+            </el-button>
+            <!-- 账号信息按常规做法收到右上角，点开是角色、账号和退出 -->
+            <el-dropdown trigger="click" placement="bottom-end" @command="onUserMenu">
+              <button type="button" class="who" :title="user.realName || user.username">
+                <span class="avatar" :class="avatarIsImage ? '' : avatarPreset">
+                  <img v-if="avatarIsImage" :src="avatar" alt="" />
+                  <template v-else>{{ initial }}</template>
+                </span>
+                <span class="nick">{{ user.realName || user.username }}</span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item disabled>{{ roleText }} · {{ user.username }}</el-dropdown-item>
+                  <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
         </div>
       </header>
 
@@ -158,6 +162,8 @@ const isAdmin = computed(() => role.value === 'admin')
 const canWrite = computed(() => role.value !== 'viewer')
 const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
 const activeMenu = computed(() => route.path)
+/* 顶栏左侧的栏目名：与各页正文里原来那行大标题同字，正文里就不再重复 */
+const pageTitle = computed(() => route.meta.title || '')
 const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
 const avatar = computed(() => user.value.avatar || '')
 const avatarIsImage = computed(() => avatar.value.startsWith('data:image/'))
@@ -432,19 +438,40 @@ function onUserMenu(cmd) {
   flex-direction: column;
 }
 
-/* 顶栏在 body 里就不动了，滚动只发生在下面的内容区 */
+/* 顶栏在 body 里就不动了，滚动只发生在下面的内容区。
+   左边是当前栏目名、右边是全局操作，一行左右分开，不再是一条左空右满的带子；
+   也不再画白底和分隔线，跟下面的内容融成一片 */
 .top {
   position: relative;
   flex: 0 0 auto;
+  padding: 12px 0 0;
+  background: transparent;
+  z-index: 10;
+}
+
+.top-inner {
   display: flex;
   align-items: center;
-  /* 账号与操作都在右边，左边留给内容本身 */
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 12px 24px;
-  background: rgba(253, 252, 255, 0.94);
-  border-bottom: 1px solid rgba(234, 230, 223, 0.8);
-  z-index: 10;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  /* 跟下面 .content-inner 用同一套内边距和最大宽度，标题与按钮正好压在内容列的左右边缘上 */
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+.top-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 内容从顶栏底下滚过时淡出，不留一道硬切口 */
@@ -454,8 +481,8 @@ function onUserMenu(cmd) {
   left: 0;
   right: 0;
   top: 100%;
-  height: 14px;
-  background: linear-gradient(to bottom, rgba(252, 250, 255, 0.92), rgba(252, 250, 255, 0));
+  height: 10px;
+  background: linear-gradient(to bottom, rgba(247, 246, 253, 0.9), rgba(247, 246, 253, 0));
   pointer-events: none;
   z-index: 1;
 }
@@ -595,7 +622,7 @@ function onUserMenu(cmd) {
 }
 
 .content-inner {
-  padding: 20px 24px 40px;
+  padding: 16px 24px 40px;
   max-width: 1240px;
   width: 100%;
   margin: 0 auto;
