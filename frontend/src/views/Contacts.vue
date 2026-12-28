@@ -365,21 +365,20 @@ onUnmounted(() => {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
-  /* 卡片定高：有的对象有统计条、有备注，有的没有，不定高的话每页总高都不一样，翻页会上下跳 */
-  min-height: 197px;
   transition: opacity 0.12s ease, box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+}
+
+/* 电脑端卡片定高：有的对象有统计条、有备注，有的没有，不定高的话每页总高都不一样，翻页会上下跳。
+   手机单列、分页条钉在底部，不需要定高 */
+@media (min-width: 769px) {
+  .person-card {
+    min-height: 197px;
+  }
 }
 
 /* 翻页时卡片淡淡变浅，不铺白底遮罩，免得整块闪一下 */
 .grid.loading .person-card {
   opacity: 0.45;
-}
-
-@media (max-width: 768px) {
-  /* 手机单列、分页条钉在底部，卡片不用定高，避免底下多出一截空白 */
-  .person-card {
-    min-height: 0;
-  }
 }
 
 /* 停用的对象弱化显示，一眼能区分但不消失 */
@@ -496,6 +495,8 @@ onUnmounted(() => {
   gap: 8px;
   padding-top: 4px;
   border-top: 1px dashed var(--line-2);
+  /* 卡片定高后内容少的卡留白都堆在中间很怪，把操作条压到底部 */
+  margin-top: auto;
 }
 
 /* 「往来记录」贴左，编辑/停用那组靠右 */
