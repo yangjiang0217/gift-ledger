@@ -43,6 +43,7 @@
 ## 本地验证（裸跑）
 
 1. 启动 MySQL 8.0，导入 `sql/init.sql`，创建应用账号与库。
+   导入时建议显式带 --default-character-set=utf8mb4（脚本开头已 SET NAMES utf8mb4 兜底）；漏掉这一步时，客户端会按自身默认字符集执行，表与字段的中文注释会被写成乱码。
 2. 后端：在 `backend/` 目录用环境变量指定数据库连接后 `mvn package`，运行 jar：
 
    ```bash

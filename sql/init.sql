@@ -3,6 +3,7 @@
 -- 角色：admin 管理员 / normal 录入用户 / viewer 只读用户
 -- =====================================================================
 
+SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS gift_ledger
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_general_ci;
