@@ -38,7 +38,7 @@
       </div>
     </div>
 
-    <div v-loading="loading" class="panel log-panel">
+    <div class="panel log-panel" :class="{ loading }">
       <div v-if="!list.length && !loading" class="empty">
         还没有操作记录，从现在起每一步都会留痕
       </div>
@@ -221,11 +221,18 @@ onMounted(load)
   align-items: flex-start;
   gap: 14px;
   padding: 12px 2px;
-  border-bottom: 1px solid rgba(120, 110, 190, 0.08);
+  transition: opacity 0.12s ease;
 }
 
-.log-row:last-of-type {
-  border-bottom: none;
+/* 分隔线只用 inset 阴影，不占布局高度；也不用 :last-of-type 去尾巴，
+   否则加载遮罩一插进来它会重新命中，整块高度会跟着跳 1px */
+.log-row + .log-row {
+  box-shadow: inset 0 1px 0 rgba(120, 110, 190, 0.08);
+}
+
+/* 翻页时列表淡淡变浅，不盖白底遮罩，避免闪一下 */
+.log-panel.loading .log-row {
+  opacity: 0.45;
 }
 
 .log-row.failed .detail {
