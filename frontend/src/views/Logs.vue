@@ -1,5 +1,5 @@
 <template>
-  <div class="page page-fill">
+  <div class="page page-fill fill-list">
     <div class="app-sticky">
       <div class="page-head">
       <div>
@@ -353,6 +353,48 @@ onMounted(load)
   display: flex;
   justify-content: flex-end;
   padding: 12px 0 2px;
+}
+
+/* 电脑端同样不整页滚：滚动条长在日志列表上，页头、筛选、页码都钉住；
+   滚动条按 Element 的调子：细、浅灰、悬停加深 */
+@media (min-width: 769px) {
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .log-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+  }
+
+  .log-panel::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .log-panel::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .log-panel::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.32);
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+
+  .log-panel:hover::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.5);
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
 }
 
 @media (max-width: 768px) {

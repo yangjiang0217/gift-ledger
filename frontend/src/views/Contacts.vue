@@ -1,5 +1,5 @@
 <template>
-  <div class="page page-fill">
+  <div class="page page-fill fill-list">
     <div class="app-sticky">
       <div class="page-head">
         <div>
@@ -373,6 +373,49 @@ onUnmounted(() => {
 @media (min-width: 769px) {
   .person-card {
     min-height: 197px;
+  }
+
+  /* 电脑端整页不滚：标题、搜索、页码钉着，只有卡片网格自己滚，
+     滚动条就长在网格右侧，照着 Element 的调子做细的 */
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* 给滚动条让出一点距离，卡片不至于贴着条 */
+    padding-right: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+  }
+
+  .grid::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .grid::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .grid::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.32);
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+
+  .grid:hover::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.5);
+    border: 3px solid transparent;
+    background-clip: content-box;
   }
 }
 

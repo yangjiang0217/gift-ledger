@@ -1,5 +1,5 @@
 <template>
-  <div class="page page-fill">
+  <div class="page page-fill fill-list">
     <div class="app-sticky">
       <div class="page-head">
         <div>
@@ -1120,11 +1120,65 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-/* 表格贴着卡片边，和往来记录页一致（那里也是 4/16/14）；只给电脑端，
-   手机端列表自己滚、要在底部留出悬浮底栏的高度，不能被这条盖掉 */
+/* 电脑端：整页不滚，滚动条长在表格上——表头钉在顶上，页码留在下面不动；
+   表格也照着 Element 的调子配细滚动条 */
 @media (min-width: 769px) {
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
   .list-panel {
-    padding: 4px 16px 14px;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* 顶上不留缝：留了缝，行会从钉住的表头上面钻出来 */
+    padding: 0 16px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+  }
+
+  /* 表格本身是 overflow:hidden 的，会把 sticky 关在里面，放开 */
+  .list-panel :deep(.el-table) {
+    overflow: visible;
+  }
+
+  .list-panel :deep(.el-table__header-wrapper) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #faf9ff;
+    /* 行滚到表头底下时用一条细线分开，不然会糊在一起 */
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+
+  .list-panel :deep(.el-table__header-wrapper th) {
+    background: #faf9ff;
+  }
+
+  .list-panel::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .list-panel::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .list-panel::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.32);
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+
+  .list-panel:hover::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.5);
+    border: 3px solid transparent;
+    background-clip: content-box;
   }
 }
 

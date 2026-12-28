@@ -1,5 +1,5 @@
 <template>
-  <div class="page page-fill">
+  <div class="page page-fill fill-list">
     <div class="app-sticky">
     <div class="page-head">
       <div>
@@ -565,9 +565,64 @@ onUnmounted(() => {
   color: var(--ink-3);
 }
 
-/* 列表 */
-.list-panel {
-  padding: 4px 16px 14px;
+/* 列表：电脑端整页不滚，滚动条长在表格上——表头钉住，页码留在下面不动；
+   表格照着 Element 的调子配细滚动条 */
+@media (min-width: 769px) {
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .list-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* 顶上不留缝，否则行会从钉住的表头上面钻出来 */
+    padding: 0 16px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(144, 147, 153, 0.35) transparent;
+  }
+
+  .list-panel :deep(.el-table) {
+    overflow: visible;
+  }
+
+  .list-panel :deep(.el-table__header-wrapper) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #faf9ff;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
+
+  .list-panel :deep(.el-table__header-wrapper th) {
+    background: #faf9ff;
+  }
+
+  .list-panel::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .list-panel::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .list-panel::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.32);
+    border: 3px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+
+  .list-panel:hover::-webkit-scrollbar-thumb {
+    background: rgba(144, 147, 153, 0.5);
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
 }
 
 /* 翻页时列表淡淡变浅，不铺白底遮罩，免得整块闪一下 */

@@ -629,6 +629,18 @@ function onUserMenu(cmd) {
   box-sizing: border-box;
 }
 
+/* 电脑端的流水/日志页（借还、往来记录、操作日志）：整页不滚，
+   滚动只发生在列表里，页头、汇总、筛选和分页都钉着不动 */
+@media (min-width: 769px) {
+  .content-inner:has(.fill-list) {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 18px;
+  }
+}
+
+
 /* ========== 手机 App 外壳 ========== */
 .app {
   height: 100vh;
