@@ -109,7 +109,6 @@
             <path d="M12 5v14M5 12h14" stroke-linecap="round" />
           </svg>
         </span>
-        <span class="tlabel">记账</span>
       </button>
       <button
         v-for="t in tabsRight"
@@ -239,7 +238,7 @@ const menus = computed(() => {
 
 /* App 底部导航：用户管理收进“我的” */
 const tabs = [
-  { path: '/stats', label: '主页', icon: iconStats },
+  { path: '/stats', label: '概览', icon: iconStats },
   { path: '/records', label: '记录', icon: iconRecords },
   { path: '/contacts', label: '对象', icon: iconContacts },
   { path: '/me', label: '我的', icon: iconMe }
@@ -773,7 +772,8 @@ function onLogout() {
   align-items: center;
   justify-content: flex-end;
   gap: 1px;
-  padding: 0 0 4px;
+  /* 原来按钮下面有一行「记账」文字占位，去掉文字后补回同样高度，圆按钮位置保持不变 */
+  padding: 0 0 19px;
   border: none;
   background: none;
   font-family: inherit;
@@ -781,15 +781,14 @@ function onLogout() {
   cursor: pointer;
 }
 
-/* 凸台：与底栏同色，把按钮下半截包进栏体，看起来是栏体长出来的 */
+/* 凸台：与按钮同心的圆底座，两者都是圆，只差一圈白边，形状才协调 */
 .tab-add .bump {
   position: absolute;
   left: 50%;
-  bottom: -5px;
-  /* 比按钮高出一截，把按钮整个圆顶都兜进来，两侧也留够余量 */
-  width: 60px;
-  height: 88px;
-  border-radius: 25px;
+  bottom: 1px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.97);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
@@ -806,8 +805,8 @@ function onLogout() {
   place-items: center;
   width: 44px;
   height: 44px;
-  /* 负 margin 在 flex-end 下不会让按钮位移，靠 top 真正把按钮顶出栏外 */
-  top: -8px;
+  /* 负 margin 在 flex-end 下不会让按钮位移，靠 top 真正把按钮顶出栏外；8px 是压低后的位置，圆顶正好落在栏顶上沿 */
+  top: 8px;
   margin-top: -14px;
   border-radius: 50%;
   color: #fff;
@@ -819,14 +818,5 @@ function onLogout() {
 .tab-add:active .plus {
   transform: scale(0.94);
   box-shadow: 0 4px 10px -8px rgba(108, 92, 231, 0.6);
-}
-
-.tab-add .tlabel {
-  position: relative;
-  z-index: 1;
-  font-size: 10.5px;
-  letter-spacing: 0.2px;
-  color: var(--ink-2);
-  margin-top: 0;
 }
 </style>
