@@ -67,6 +67,37 @@
 
 自签名证书的必然现象：浏览器首次访问会提示「证书无效 / 不是私密连接」，点「高级 → 继续访问」即可；这是自签名方案的成本，换取的是不依赖任何域名与 DNS 密钥。若后续拿到域名与 DNS 权限，把 `nginx/start.sh` 的签发方式替换为 ACME 即可，其余配置不变。
 
+## 测试与自查（临时栈）
+
+交付实例（部署在 `/data/gift-ledger` 的那套）保持空壳：库里只有首次启动自动创建的 `admin`，不留任何往来对象、记录、借还流水等测试数据。要验证功能不要往交付库灌数据，另起一套临时栈，测完删掉。
+
+```bash
+# 起临时栈：独立项目名、独立容器名、库落在 /tmp、对外换 60021
+docker compose -p gltest \
+  -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.test.yml \
+  up -d --build
+
+# 用完清理：摘掉容器与网络，再删临时库目录与临时证书
+docker compose -p gltest \
+  -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.test.yml \
+  down
+sudo rm -rf /tmp/gift-test-mysql /tmp/gift-test-cert
+```
+
+`docker-compose.test.yml` 只覆盖容器名、MySQL 数据目录（`/tmp/gift-test-mysql`）、证书目录（`/tmp/gift-test-cert`）与对外端口（`60021`），其余与服务基线一致，因此临时栈跑的是同一份镜像与同一份前端产物。
+
+判断交付实例是否干净，看这四个数就够：
+
+```bash
+docker exec gift-mysql mysql -uroot -p"<.env 里的 MYSQL_ROOT_PASSWORD>" -N -e "
+select 'gift_record',count(*) from gift_ledger.gift_record
+union all select 'contact',count(*) from gift_ledger.contact
+union all select 'op_log',count(*) from gift_ledger.op_log
+union all select 'sys_user',count(*) from gift_ledger.sys_user;"
+```
+
+期望只有 `sys_user 1`，其余三张表都是 0。
+
 ## 演示实例（无后端）
 
 `VITE_DEMO=1 VITE_SINGLE_FILE=1 npm run build` 会产出一个把示例数据内置在浏览器里的单文件 `index.html`，可在没有后端和数据库时完整展示界面与操作（数据存浏览器 localStorage）。该构建仅供演示，正式使用请用默认构建。

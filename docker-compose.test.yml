@@ -1,0 +1,30 @@
+# 临时栈覆盖：只在验证功能时用，跑完即删，不碰 /data 下的交付实例。
+# 与基线叠加使用（放在最后，-p 指定独立项目名）：
+#   docker compose -p gltest -f docker-compose.yml -f docker-compose.local.yml \
+#     -f docker-compose.test.yml up -d --build
+# 用完清理：
+#   docker compose -p gltest -f docker-compose.yml -f docker-compose.local.yml \
+#     -f docker-compose.test.yml down
+#   sudo rm -rf /tmp/gift-test-mysql /tmp/gift-test-cert
+# 注意：ports / volumes 这类列表在 compose 多文件合并时是「追加」而不是「替换」，
+# 所以用到 !override 显式覆盖，否则临时栈会同时抢 60020 端口。
+services:
+  mysql:
+    # 容器名与数据目录都换掉，避免和交付实例抢名字、抢数据
+    container_name: gltest-mysql
+    volumes: !override
+      - /tmp/gift-test-mysql:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  backend:
+    container_name: gltest-backend
+
+  nginx:
+    container_name: gltest-nginx
+    # 换个端口，交付实例继续占 60020
+    ports: !override
+      - "60021:443"
+    volumes: !override
+      - ./nginx/conf/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /tmp/gift-test-cert:/etc/nginx/cert
+      - ./nginx/html:/usr/share/nginx/html:ro
