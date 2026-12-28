@@ -9,7 +9,7 @@
           </p>
         </div>
         <div class="head-ops">
-          <el-button @click="onExport">导出 Excel</el-button>
+          <el-button @click="onExport">{{ isPhone ? '导出' : '导出 Excel' }}</el-button>
         </div>
       </div>
 
@@ -37,12 +37,16 @@
       </div>
 
       <!-- 桌面：按对象的余额表，点一行筛他的流水 -->
-      <div v-if="summary.contacts.length" class="panel who-panel">
+      <div
+        v-if="summary.contacts.length"
+        class="panel who-panel"
+        :class="{ 'at-end': whoAtEnd, 'at-start': whoAtStart }"
+      >
         <div class="who-head">
           <span>按对象看余额</span>
           <em>点一行就筛出他的往来，再点「清空」回全部</em>
         </div>
-        <div class="who-list">
+        <div ref="whoListRef" class="who-list" :style="whoMask" @scroll="onWhoScroll">
           <button
             v-for="c in summary.contacts"
             :key="c.contactId"
@@ -141,7 +145,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="备注" min-width="200">
+        <el-table-column v-if="!narrow" label="备注" min-width="200">
           <template #default="{ row }">
             <span class="sub-text">{{ row.remark || '—' }}</span>
           </template>
@@ -206,17 +210,16 @@
         description="还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸"
       />
 
-      <div v-if="total > query.pageSize" class="pager-row">
-        <span class="total-hint">第 {{ query.pageNum }} 页</span>
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :page-sizes="[10, 20, 50]"
-          :total="total"
-          layout="sizes, prev, pager, next"
-          background
-        />
-      </div>
+    </div>
+
+    <!-- 分页钉在列表外：手机上流水自己滚，页码不跟着滚走 -->    <div v-if="total > query.pageSize" class="pager-row">
+      <span class="total-hint">第 {{ query.pageNum }} 页</span>
+      <ListPager
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :page-sizes="[10, 20, 50]"
+        :total="total"
+      />
     </div>
 
     <RecordDialog
@@ -231,7 +234,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
@@ -239,6 +242,8 @@ import { pageDebts, debtSummary, changeRecordStatus } from '../api/record'
 import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
 import RecordDialog from '../components/RecordDialog.vue'
+/* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
+import ListPager from '../components/ListPager.vue'
 
 const router = useRouter()
 const user = JSON.parse(localStorage.getItem('user') || '{}')
@@ -264,6 +269,40 @@ const query = reactive({
   contactId: null,
   includeVoided: false
 })
+
+const whoListRef = ref(null)
+const whoAtEnd = ref(false)
+const whoAtStart = ref(true)
+function onWhoScroll() {
+  const el = whoListRef.value
+  if (!el) return
+  whoAtStart.value = el.scrollLeft <= 2
+  whoAtEnd.value =
+    el.scrollWidth <= el.clientWidth + 1 || el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+}
+
+/* 桌面窗口窄于 1200 时收掉备注列，别把「操作」挤出屏幕 */
+const narrow = ref(window.innerWidth < 1200)
+/* 手机上按钮文案收短：导出 Excel → 导出，和记录页保持一致 */
+const isPhone = ref(window.innerWidth <= 768)
+function onNarrowResize() {
+  narrow.value = window.innerWidth < 1200
+  isPhone.value = window.innerWidth <= 768
+}
+
+/* 安卓风格的两侧淡出边：内容在边缘渐隐（fading edge），不是压一层灰影 */
+const whoMask = computed(() => {
+  if (!isPhone.value) return {}
+  const l = whoAtStart.value ? 0 : 30
+  const r = whoAtEnd.value ? 0 : 30
+  if (!l && !r) return {}
+  const g = `linear-gradient(90deg, transparent 0, #000 ${l}px, #000 calc(100% - ${r}px), transparent 100%)`
+  return { maskImage: g, webkitMaskImage: g }
+})
+watch(
+  () => summary.value.contacts.length,
+  () => nextTick(onWhoScroll)
+)
 
 const dialogVisible = ref(false)
 const editing = ref(null)
@@ -395,11 +434,17 @@ async function onExport() {
 onMounted(() => {
   searchContacts('')
   load()
+  onWhoScroll()
+  onNarrowResize()
   window.addEventListener('gift:records-changed', onSaved)
+  window.addEventListener('resize', onWhoScroll)
+  window.addEventListener('resize', onNarrowResize)
 })
 
 onUnmounted(() => {
   window.removeEventListener('gift:records-changed', onSaved)
+  window.removeEventListener('resize', onWhoScroll)
+  window.removeEventListener('resize', onNarrowResize)
 })
 </script>
 
@@ -727,27 +772,47 @@ onUnmounted(() => {
     display: none;
   }
 
+  /* 顶部每块之间的间隙也收一档，把纵向空间让给流水 */
+  .app-sticky .page-head {
+    margin-bottom: 8px;
+  }
+
+  .kind-tabs {
+    margin-bottom: 8px;
+  }
+
+  .sum-row,
+  .who-panel,
+  .filters {
+    margin-bottom: 8px;
+  }
+
   .sum-row .k-sub {
     display: none;
   }
 
-  /* 手机上汇总挤成一行三块，字号收一点 */
+  /* 手机上汇总挤成一行三块，字号收一点；一屏要留给流水，纵向能省就省 */
   .sum-row {
     gap: 8px;
-    padding: 12px;
+    padding: 8px 10px;
   }
 
   .sum-row .sum {
-    padding: 10px;
+    gap: 1px;
+    padding: 7px 9px 7px;
   }
 
   .sum-row .sum .v {
-    font-size: 16px;
+    font-size: 15.5px;
   }
 
-  .sum-row .sum .k,
-  .sum-row .sum em {
+  .sum-row .sum .k {
     font-size: 11px;
+  }
+
+  /* 「3 人」「整体是我欠人」这类辅助说明在手机上藏掉，金额本身已经够看 */
+  .sum-row .sum em {
+    display: none;
   }
 
   /* 余额改成横向滑的卡片条，不占纵向空间 */
@@ -759,6 +824,7 @@ onUnmounted(() => {
     overflow-y: hidden;
     padding-bottom: 4px;
     scrollbar-width: none;
+    scroll-snap-type: x proximity;
   }
 
   .who-list::-webkit-scrollbar {
@@ -767,7 +833,15 @@ onUnmounted(() => {
 
   /* 手机上一屏只放得下两张卡，改成紧凑挂片：姓名 + 净额，点一下就筛 */
   .who-panel {
-    padding: 10px 12px 12px;
+    position: relative;
+    padding: 8px 10px 9px;
+  }
+
+  /* 边缘淡出走容器 mask（见 whoMask），这里不再叠阴影 */
+
+  .who-head {
+    margin-bottom: 5px;
+    font-size: 11px;
   }
 
   .who-head em {
@@ -778,14 +852,15 @@ onUnmounted(() => {
     flex: 0 0 auto;
     min-width: 0;
     gap: 6px;
-    padding: 7px 10px;
+    padding: 5px 9px;
     border-radius: 999px;
+    scroll-snap-align: start;
   }
 
   .who-item .avatar-sm {
-    width: 22px;
-    height: 22px;
-    font-size: 11px;
+    width: 20px;
+    height: 20px;
+    font-size: 10.5px;
   }
 
   .who-txt em {
@@ -801,33 +876,51 @@ onUnmounted(() => {
   }
 
   .filters {
-    gap: 8px;
-    padding: 12px;
+    gap: 6px;
+    padding: 10px;
   }
 
   .filters .kw {
     width: 100%;
   }
 
+  /* 手机上压成两行：搜索一行，类型 + 对象 + 开关 + 重置挤一行 */
   .filters .sel {
-    width: calc(50% - 4px);
+    width: calc(31% - 6px);
   }
 
   .filters .sel.wide {
-    width: calc(50% - 4px);
+    width: calc(31% - 6px);
   }
 
   .show-void {
     order: 3;
     margin-left: auto;
+    gap: 3px;
+    font-size: 10.5px;
   }
 
   .reset {
     order: 4;
     margin-left: 0;
+    height: 20px;
+    padding: 0 4px;
+    font-size: 11px;
   }
 
   /* 页面本身不滚，滚动只发生在流水列表里 */
+  .page-fill {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .app-sticky {
+    flex: none;
+    margin: 0 0 10px;
+  }
+
   .list-panel {
     flex: 1;
     min-height: 0;
@@ -835,6 +928,7 @@ onUnmounted(() => {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    /* 悬浮底栏压在列表上，留出它的高度，滚到底最后一笔才不会被盖住 */
     padding: 2px 12px calc(88px + env(safe-area-inset-bottom));
   }
 
@@ -852,17 +946,14 @@ onUnmounted(() => {
   }
 
   .pager-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    flex: none;
+    padding: 8px 12px calc(82px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line-2);
+    background: var(--bg);
   }
 
-  .pager-row :deep(.el-pagination) {
-    justify-content: center;
-  }
-
-  .total-hint {
-    text-align: center;
+  .pager-row .total-hint {
+    display: none;
   }
 }
 
