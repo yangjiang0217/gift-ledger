@@ -6,7 +6,7 @@
         <h2 class="page-title">操作日志</h2>
         <p class="page-sub">谁在什么时候做了什么、成没成功，都留在这里，只有管理员能看</p>
       </div>
-        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button class="refresh-btn" :loading="loading" @click="load">刷新</el-button>
       </div>
 
       <div class="panel filters">
@@ -355,6 +355,12 @@ onMounted(load)
   padding: 12px 0 2px;
 }
 
+/* 刷新按钮一点就转圈：转圈图标会挤进来把按钮撑宽，回来又缩回去，看着一跳。
+   给它定个宽度，转不转都一样宽 */
+.refresh-btn {
+  min-width: 86px;
+}
+
 /* 电脑端同样不整页滚：滚动条长在日志列表上，页头、筛选、页码都钉住；
    滚动条按 Element 的调子：细、浅灰、悬停加深 */
 @media (min-width: 769px) {
@@ -398,6 +404,11 @@ onMounted(load)
 }
 
 @media (max-width: 768px) {
+  /* 手机按钮小一号，定宽也跟着收 */
+  .refresh-btn {
+    min-width: 70px;
+  }
+
   /* 手机不整页滚：标题与筛选固定，只有日志列表滚动 */
   .page-fill {
     display: flex;
