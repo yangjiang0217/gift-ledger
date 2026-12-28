@@ -126,7 +126,12 @@
   </div>
 
   <!-- 随时可记账：两个外壳共用同一个弹窗 -->
-  <RecordDialog v-if="quickRecordOpen" v-model="quickRecordOpen" @saved="onQuickSaved" />
+  <RecordDialog
+    v-if="quickRecordOpen"
+    v-model="quickRecordOpen"
+    :default-kind="quickKind"
+    @saved="onQuickSaved"
+  />
 </template>
 
 <script setup>
@@ -245,6 +250,9 @@ const half = Math.ceil(tabs.length / 2)
 const tabsLeft = tabs.slice(0, half)
 const tabsRight = tabs.slice(half)
 
+/* 在借还页点「记一笔」，弹窗直接停在借还那一档，不用再点一次切换 */
+const quickKind = computed(() => (route.path === '/debts' ? 'debt' : 'gift'))
+
 /* 中间那个凸起的记账按钮：任何页面都能直接开记，不用先跳记录页 */
 const quickRecordOpen = ref(false)
 
@@ -259,7 +267,8 @@ function onQuickSaved() {
   window.dispatchEvent(new Event('gift:records-changed'))
 }
 
-const isTabPage = computed(() => tabs.some((t) => t.path === route.path))
+/* 顶栏跟人情往来一个样：借还算「记录」这一格的下层，不挂返回 */
+const isTabPage = computed(() => tabs.some((t) => t.path === route.path) || route.path === '/debts')
 
 /* 列表页自己内部滚动，页面本身不滚 */
 const fillPage = computed(() => ['/records', '/debts', '/contacts', '/logs'].includes(route.path))

@@ -9,7 +9,6 @@
           </p>
         </div>
         <div class="head-ops">
-          <el-button v-if="writable" type="primary" @click="openNew">记一笔借还</el-button>
           <el-button @click="onExport">导出 Excel</el-button>
         </div>
       </div>
@@ -348,11 +347,6 @@ function goRecords() {
 function pickContact(id) {
   query.contactId = query.contactId === id ? null : id
   query.pageNum = 1
-}
-
-function openNew() {
-  editing.value = null
-  dialogVisible.value = true
 }
 
 function openEdit(row) {
