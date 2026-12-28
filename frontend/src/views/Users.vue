@@ -95,7 +95,10 @@
       <!-- 说明文字放到表单外，跟左边的标签同一列起头、通栏走到底，不再单独挤一行 -->
       <div v-if="roleLocked || form.id" class="dlg-notes">
         <p v-if="roleLocked" class="pwd-tip">内置管理员的角色固定为管理员，不能改。</p>
-        <p v-if="form.id" class="pwd-tip">要改密码用列表里的「重置密码」，系统随机生成。</p>
+        <p v-if="form.id && String(form.id) === String(currentUserId)" class="pwd-tip">
+          要改自己的密码：{{ isPhone ? '到「我的 → 登录密码」' : '点右上角账号 →「改密码」' }}，那里要填原密码；这里只能重置成系统随机密码。
+        </p>
+        <p v-else-if="form.id" class="pwd-tip">要改这个账号的密码用列表里的「重置密码」，系统随机生成。</p>
       </div>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -230,7 +233,12 @@ async function onToggleStatus(row, status) {
       ? `确定停用「${row.realName || row.username}」吗？停用后这个账号立刻登录不了，之前记的往来记录都还在，随时可以恢复启用。`
       : `确定恢复启用「${row.realName || row.username}」吗？恢复后可以正常登录使用。`,
     disabling ? '停用账号' : '启用账号',
-    { type: 'warning', confirmButtonText: disabling ? '确定停用' : '确定启用', cancelButtonText: '取消' }
+    {
+      type: 'warning',
+      confirmButtonText: disabling ? '确定停用' : '确定启用',
+      confirmButtonClass: disabling ? 'el-button--danger' : '',
+      cancelButtonText: '取消'
+    }
   )
   await changeUserStatus(row.id, status)
   ElMessage.success(disabling ? '已停用' : '已启用')

@@ -141,7 +141,8 @@
           本次已录 <b>{{ sessionCount }}</b> 条 · 下一条按「{{ isGift ? form.direction : debtLabel(form.debtSubType) }}」记
         </span>
         <span class="grow"></span>
-        <el-button @click="closeSelf">{{ form.id ? '取消' : '完成' }}</el-button>
+        <!-- 新增时这个按钮只关不存，写「完成」会让人以为存下了，统一叫「取消」 -->
+        <el-button @click="closeSelf">取消</el-button>
         <el-button v-if="!form.id" type="primary" :loading="saving" @click="onSave">
           保存并下一条
         </el-button>

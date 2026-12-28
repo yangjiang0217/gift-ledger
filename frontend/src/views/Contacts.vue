@@ -263,7 +263,12 @@ async function onToggleStatus(row, status) {
       ? `确定停用「${row.name}」吗？停用后记账时选不到它，已有的往来记录仍会正常显示，随时可以恢复启用。`
       : `确定恢复启用「${row.name}」吗？恢复后记账时可以重新选到它。`,
     off ? '停用对象' : '恢复启用',
-    { type: 'warning', confirmButtonText: off ? '确定停用' : '确定启用', cancelButtonText: '取消' }
+    {
+      type: 'warning',
+      confirmButtonText: off ? '确定停用' : '确定启用',
+      confirmButtonClass: off ? 'el-button--danger' : '',
+      cancelButtonText: '取消'
+    }
   )
   try {
     await changeContactStatus(row.id, status)

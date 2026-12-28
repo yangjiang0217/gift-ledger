@@ -15,7 +15,7 @@
       </el-select>
       <el-input
         v-model="query.keyword"
-        placeholder="搜姓名、账号、详情或 IP"
+        :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情或 IP'"
         clearable
         class="f-key"
         @keyup.enter="reload"
@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listLogs } from '../api/log'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
@@ -85,6 +85,11 @@ const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const dateRange = ref([])
+/* 手机上搜索框和操作下拉并排，宽度只够放短提示；电脑端保留完整说法 */
+const isPhone = ref(window.innerWidth <= 768)
+function onResize() {
+  isPhone.value = window.innerWidth <= 768
+}
 
 const query = reactive({
   pageNum: 1,
@@ -182,7 +187,11 @@ function reload() {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  window.addEventListener('resize', onResize)
+})
+onUnmounted(() => window.removeEventListener('resize', onResize))
 </script>
 
 <style scoped>
@@ -445,13 +454,33 @@ onMounted(load)
     gap: 8px;
   }
 
-  .f-action,
+  /* 手机上把顶部压缩：说明文字收掉，操作类型和搜索框并成一行，把纵向空间留给日志列表 */
+  .page-sub {
+    display: none;
+  }
+
+  .f-action {
+    width: calc(50% - 4px);
+  }
+
+  .f-key {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
   .f-date {
     width: 100%;
   }
 
-  .f-key {
-    width: 100%;
+  .filters {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  /* 日期占满一行后，查询按钮落到下一行左端会显得零散，靠右收口 */
+  .filters > .el-button {
+    margin-left: auto;
   }
 
   .log-row {

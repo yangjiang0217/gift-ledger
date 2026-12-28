@@ -297,7 +297,9 @@ function isActive(tab) {
   return route.path === tab.path
 }
 
-const parentLabel = computed(() => (route.path === '/users' ? '我的' : '返回'))
+/* 二级页顶栏写当前这一页的名字，别再写父页名：从「我的」点进用户管理时，
+   顶上却写着「我的」、正文写着「用户管理」，看着像走错了地方 */
+const parentLabel = computed(() => route.meta.title || '返回')
 
 function goBack() {
   if (window.history.length > 1) router.back()

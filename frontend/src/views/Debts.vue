@@ -479,7 +479,13 @@ async function onToggleStatus(row, status) {
       ? `确定作废「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？作废后这笔不再算进余额，记录本身仍留着，随时可以恢复。`
       : `确定恢复「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？`,
     off ? '作废借还' : '恢复借还',
-    { type: 'warning', confirmButtonText: off ? '确定作废' : '确定恢复', cancelButtonText: '取消' }
+    {
+      type: 'warning',
+      confirmButtonText: off ? '确定作废' : '确定恢复',
+      // 作废是破坏性动作，确认键给危险色；恢复不是，保持默认
+      confirmButtonClass: off ? 'el-button--danger' : '',
+      cancelButtonText: '取消'
+    }
   )
   await changeRecordStatus(row.id, status)
   ElMessage.success(off ? '已作废' : '已恢复')

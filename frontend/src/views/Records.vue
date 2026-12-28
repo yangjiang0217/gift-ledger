@@ -31,14 +31,15 @@
         :prefix-icon="Search"
       />
       <div class="adv">
-        <el-select v-model="query.direction" class="sel" placeholder="全部方向" clearable>
+        <!-- 手机上这排要和「显示已作废」「重置」并排，占位文案收短，不然被省略成「全部…」看不出是什么 -->
+        <el-select v-model="query.direction" class="sel" :placeholder="isPhone ? '方向' : '全部方向'" clearable>
           <el-option label="收到" value="收到" />
           <el-option label="送出" value="送出" />
         </el-select>
         <el-select
           v-model="query.contactId"
           class="sel wide"
-          placeholder="全部对象"
+          :placeholder="isPhone ? '对象' : '全部对象'"
           clearable
           filterable
           remote
@@ -203,7 +204,7 @@
       </div>
 
       <el-empty v-if="!loading && !list.length" :image-size="76" description="还没有符合条件的记录，换个筛选试试 ✨">
-        <p v-if="writable" class="empty-hint">记一笔在底部中间，随时都能点</p>
+        <p v-if="writable" class="empty-hint">{{ isPhone ? '记一笔在底部中间，随时都能点' : '「＋ 记一笔」在右上角，随时都能点' }}</p>
         <el-button v-else text @click="resetQuery">清空筛选条件</el-button>
       </el-empty>
     </div>
@@ -411,7 +412,13 @@ async function onToggleStatus(row, status) {
       ? `确定作废「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」这条记录吗？作废后不计入统计、也不会导出，记录本身仍留着，随时可以恢复。`
       : `确定恢复「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」吗？恢复后重新计入统计与导出。`,
     off ? '作废记录' : '恢复记录',
-    { type: 'warning', confirmButtonText: off ? '确定作废' : '确定恢复', cancelButtonText: '取消' }
+    {
+      type: 'warning',
+      confirmButtonText: off ? '确定作废' : '确定恢复',
+      // 作废是破坏性动作，确认键给危险色；恢复不是，保持默认
+      confirmButtonClass: off ? 'el-button--danger' : '',
+      cancelButtonText: '取消'
+    }
   )
   await changeRecordStatus(row.id, status)
   ElMessage.success(off ? '已作废' : '已恢复')
