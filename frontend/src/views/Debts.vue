@@ -110,7 +110,7 @@
         class="debt-table desk-table"
         :row-class-name="rowClass"
       >
-        <el-table-column prop="recordDate" label="日期" width="108">
+        <el-table-column prop="recordDate" label="日期" width="112">
           <template #default="{ row }">
             <span class="num date-cell">{{ row.recordDate }}</span>
           </template>
@@ -131,13 +131,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="类型" width="104">
+        <el-table-column label="类型" width="96">
           <template #default="{ row }">
             <span class="dtype" :class="row.debtSubType">{{ debtLabel(row.debtSubType) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="金额" width="128" align="right">
+        <el-table-column label="金额" width="118" align="right">
           <template #default="{ row }">
             <span class="amount num" :class="row.debtSubType">
               {{ signOf(row.debtSubType) }}¥{{ money(row.amount) }}
@@ -685,12 +685,11 @@ onUnmounted(() => {
   margin-left: auto;
 }
 
-/* 类型药丸 */
+/* 类型标签：形状跟往来记录页那排「现金/烟酒」标签一致，只按借还的四种类型上色 */
 .dtype {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
   font-size: 12px;
   background: #f1eefe;
   color: #6c5ce7;
@@ -715,7 +714,8 @@ onUnmounted(() => {
 .amount.collect,
 .amount.borrow,
 .amount.repay {
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 .amount.lend {
@@ -1047,6 +1047,11 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 表格贴着卡片边，和往来记录页一致（那里也是 4/16/14） */
+.list-panel {
+  padding: 4px 16px 14px;
 }
 
 /* 翻页时列表淡淡变浅，不铺白底遮罩，免得整块闪一下 */
