@@ -76,7 +76,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="往来对象" min-width="176">
+        <el-table-column label="往来对象" min-width="166">
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
@@ -99,13 +99,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="reason" label="事由" min-width="92">
+        <el-table-column prop="reason" label="事由" min-width="88">
           <template #default="{ row }">
             <span class="reason">{{ row.reason || '—' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="giftCategory" label="类型" min-width="88">
+        <el-table-column prop="giftCategory" label="类型" min-width="86">
           <template #default="{ row }">
             <span v-if="row.giftCategory" class="kind">{{ row.giftCategory }}</span>
             <span v-else class="muted">—</span>
@@ -120,13 +120,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column v-if="!narrow" label="明细" min-width="100" class-name="hide-sm">
+        <el-table-column v-if="!narrow" label="明细" min-width="92" class-name="hide-sm">
           <template #default="{ row }">
             <span class="sub-text">{{ row.giftContent || '—' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column v-if="!narrow" label="备注" min-width="96" class-name="hide-sm">
+        <el-table-column v-if="!narrow" label="备注" min-width="88" class-name="hide-sm">
           <template #default="{ row }">
             <span class="sub-text">{{ row.remark || '—' }}</span>
           </template>
@@ -269,11 +269,11 @@ const list = ref([])
 const listRef = ref(null)
 
 /* 桌面窗口窄于 1200 时先收掉明细/备注，保证「操作」列始终露得出来 */
-const narrow = ref(window.innerWidth < 1200)
+const narrow = ref(window.innerWidth < 1270)
 /* 手机上页头三个按钮文案收短，电脑端保持「区间核对 / 导出 Excel / 导入 Excel」 */
 const isPhone = ref(window.innerWidth <= 768)
 function onResize() {
-  narrow.value = window.innerWidth < 1200
+  narrow.value = window.innerWidth < 1270
   isPhone.value = window.innerWidth <= 768
 }
 const contacts = ref([])
