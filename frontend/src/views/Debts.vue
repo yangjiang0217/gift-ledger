@@ -46,25 +46,35 @@
           <span>按对象看余额</span>
           <em>点一行就筛出他的往来，再点「清空」回全部</em>
         </div>
-        <div ref="whoListRef" class="who-list" :style="whoMask" @scroll="onWhoScroll">
-          <button
-            v-for="c in summary.contacts"
-            :key="c.contactId"
-            type="button"
-            class="who-item"
-            :class="{ on: query.contactId === c.contactId, zero: c.net === 0 }"
-            @click="pickContact(c.contactId)"
-          >
-            <span class="avatar-sm">{{ (c.contactName || '?').slice(0, 1) }}</span>
-            <span class="who-txt">
-              <b>{{ c.contactName || '未指定' }}</b>
-              <em v-if="c.contactAddress">{{ c.contactAddress }}</em>
-            </span>
-            <span class="who-net num" :class="c.net > 0 ? 'in' : c.net < 0 ? 'out' : 'muted'">
-              {{ c.net === 0 ? '已清' : netText(c.net) }}
-            </span>
-          </button>
-        </div>
+        <!-- 滚动条用 Element 自己的 el-scrollbar：悬停才显、细圆角、不占位置 -->
+        <el-scrollbar
+          ref="whoScrollRef"
+          class="who-scroll"
+          :height="isPhone ? 'auto' : '58px'"
+          :wrap-style="whoMask"
+          @scroll="onWhoScroll"
+          @wheel="onWhoWheel"
+        >
+          <div class="who-track">
+            <button
+              v-for="c in summary.contacts"
+              :key="c.contactId"
+              type="button"
+              class="who-item"
+              :class="{ on: query.contactId === c.contactId, zero: c.net === 0 }"
+              @click="pickContact(c)"
+            >
+              <span class="avatar-sm">{{ (c.contactName || '?').slice(0, 1) }}</span>
+              <span class="who-txt">
+                <b>{{ c.contactName || '未指定' }}</b>
+                <em v-if="c.contactAddress">{{ c.contactAddress }}</em>
+              </span>
+              <span class="who-net num" :class="c.net > 0 ? 'in' : c.net < 0 ? 'out' : 'muted'">
+                {{ c.net === 0 ? '已清' : netText(c.net) }}
+              </span>
+            </button>
+          </div>
+        </el-scrollbar>
       </div>
 
       <div class="panel filters">
@@ -270,15 +280,30 @@ const query = reactive({
   includeVoided: false
 })
 
-const whoListRef = ref(null)
+const whoScrollRef = ref(null)
 const whoAtEnd = ref(false)
 const whoAtStart = ref(true)
+
+/* el-scrollbar 真正的滚动容器在 wrapRef 上，量和滚都取这个 */
+function whoWrap() {
+  return whoScrollRef.value?.wrapRef || null
+}
 function onWhoScroll() {
-  const el = whoListRef.value
+  const el = whoWrap()
   if (!el) return
   whoAtStart.value = el.scrollLeft <= 2
   whoAtEnd.value =
     el.scrollWidth <= el.clientWidth + 1 || el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+}
+
+/* 鼠标滚轮竖着滚在这里转成横着滚，滚动条太细不好点，滚轮更快 */
+function onWhoWheel(e) {
+  const el = whoWrap()
+  if (!el || el.scrollWidth <= el.clientWidth + 1) return
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+  e.preventDefault()
+  el.scrollLeft += e.deltaY
+  onWhoScroll()
 }
 
 /* 桌面窗口窄于 1200 时收掉备注列，别把「操作」挤出屏幕 */
@@ -392,8 +417,18 @@ function goRecords() {
   router.push('/records')
 }
 
-function pickContact(id) {
-  query.contactId = query.contactId === id ? null : id
+function pickContact(c) {
+  const id = c.contactId
+  const on = query.contactId === id
+  query.contactId = on ? null : id
+  if (!on && !contacts.value.some((x) => x.id === id)) {
+    /* 点余额条选中的对象可能不在下拉候选里，补一条进去，不然下拉框上会显示成裸 id */
+    contacts.value = [
+      { id, name: c.contactName || '未指定', address: c.contactAddress || '' },
+      ...contacts.value
+    ]
+    listedKeyword.value = null
+  }
   query.pageNum = 1
 }
 
@@ -565,19 +600,38 @@ onUnmounted(() => {
   color: var(--ink-3);
 }
 
-/* 按对象余额：横着排一条，滑到头用 30px 边缘淡出提示，跟手机同一套逻辑，不占纵向空间 */
-.who-list {
-  display: flex;
-  gap: 8px;
+/* 按对象余额：横着排一条，滑到头用 30px 边缘淡出提示，跟手机同一套逻辑，不占纵向空间。
+   滚动条直接用 Element 的 el-scrollbar：悬停才浮出来，细圆角，不占布局 */
+.who-scroll {
+  height: auto;
+}
+
+.who-scroll :deep(.el-scrollbar__wrap) {
+  height: auto;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 2px;
-  scrollbar-width: none;
   scroll-snap-type: x proximity;
 }
 
-.who-list::-webkit-scrollbar {
-  display: none;
+.who-scroll :deep(.el-scrollbar__bar.is-horizontal) {
+  height: 6px;
+  bottom: 0;
+}
+
+.who-scroll :deep(.el-scrollbar__thumb) {
+  border-radius: 3px;
+  background: rgba(144, 147, 153, 0.32);
+}
+
+.who-scroll:hover :deep(.el-scrollbar__thumb) {
+  background: rgba(144, 147, 153, 0.5);
+}
+
+.who-track {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  padding-bottom: 2px;
 }
 
 .who-item {
@@ -834,12 +888,8 @@ onUnmounted(() => {
     display: none;
   }
 
-  /* 手机上再压一层：挂片收成胶囊，宽度跟着内容走 */
-  .who-list {
-    padding-bottom: 4px;
-  }
-
-  .who-list::-webkit-scrollbar {
+  /* 手机上再压一层：挂片收成胶囊，宽度跟着内容走，滚动条藏掉 */
+  .who-scroll :deep(.el-scrollbar__bar) {
     display: none;
   }
 
