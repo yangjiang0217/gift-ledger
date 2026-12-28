@@ -10,9 +10,9 @@
         </p>
       </div>
       <div class="head-ops">
-        <el-button @click="rangeVisible = true">区间核对</el-button>
-        <el-button @click="onExport">导出 Excel</el-button>
-        <el-button v-if="writable" @click="importVisible = true">导入 Excel</el-button>
+        <el-button @click="rangeVisible = true">{{ isPhone ? '核对' : '区间核对' }}</el-button>
+        <el-button @click="onExport">{{ isPhone ? '导出' : '导出 Excel' }}</el-button>
+        <el-button v-if="writable" @click="importVisible = true">{{ isPhone ? '导入' : '导入 Excel' }}</el-button>
       </div>
     </div>
 
@@ -61,7 +61,7 @@
     </div>
     </div>
 
-    <div class="panel list-panel">
+    <div ref="listRef" class="panel list-panel">
       <el-table
         v-if="list.length || loading"
         v-loading="loading"
@@ -70,13 +70,13 @@
         class="record-table desk-table"
         :row-class-name="rowClass"
       >
-        <el-table-column prop="recordDate" label="日期" width="108">
+        <el-table-column prop="recordDate" label="日期" width="112">
           <template #default="{ row }">
             <span class="num date-cell">{{ row.recordDate }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="往来对象" min-width="190">
+        <el-table-column label="往来对象" min-width="176">
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
@@ -120,13 +120,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="明细" min-width="140" class-name="hide-sm">
+        <el-table-column v-if="!narrow" label="明细" min-width="100" class-name="hide-sm">
           <template #default="{ row }">
             <span class="sub-text">{{ row.giftContent || '—' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="备注" min-width="130" class-name="hide-sm">
+        <el-table-column v-if="!narrow" label="备注" min-width="96" class-name="hide-sm">
           <template #default="{ row }">
             <span class="sub-text">{{ row.remark || '—' }}</span>
           </template>
@@ -206,18 +206,17 @@
         <p v-if="writable" class="empty-hint">记一笔在底部中间，随时都能点</p>
         <el-button v-else text @click="resetQuery">清空筛选条件</el-button>
       </el-empty>
+    </div>
 
-      <div v-if="total > query.pageSize" class="pager-row">
-        <span class="total-hint">第 {{ query.pageNum }} 页</span>
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :page-sizes="[10, 20, 50]"
-          :total="total"
-          layout="sizes, prev, pager, next"
-          background
-        />
-      </div>
+    <!-- 分页钉在列表外：手机上列表自己滚，页码不跟着滚走 -->
+    <div v-if="total > query.pageSize" class="pager-row">
+      <span class="total-hint">第 {{ query.pageNum }} 页</span>
+      <ListPager
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :page-sizes="[10, 20, 50]"
+        :total="total"
+      />
     </div>
 
     <!-- 关掉就整块卸掉：el-dialog 关后会留一层透明遮罩在页面上，挡住后面的点击 -->
@@ -257,6 +256,8 @@ import { exportRecords, saveBlob } from '../api/backup'
 import RecordDialog from '../components/RecordDialog.vue'
 import RecordRangeCheck from '../components/RecordRangeCheck.vue'
 import RecordImportDialog from '../components/RecordImportDialog.vue'
+/* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
+import ListPager from '../components/ListPager.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -264,6 +265,17 @@ const user = JSON.parse(localStorage.getItem('user') || '{}')
 const writable = computed(() => user.role !== 'viewer')
 
 const list = ref([])
+/* 手机上列表自己滚，翻页要能把它拨回顶部 */
+const listRef = ref(null)
+
+/* 桌面窗口窄于 1200 时先收掉明细/备注，保证「操作」列始终露得出来 */
+const narrow = ref(window.innerWidth < 1200)
+/* 手机上页头三个按钮文案收短，电脑端保持「区间核对 / 导出 Excel / 导入 Excel」 */
+const isPhone = ref(window.innerWidth <= 768)
+function onResize() {
+  narrow.value = window.innerWidth < 1200
+  isPhone.value = window.innerWidth <= 768
+}
 const contacts = ref([])
 const loading = ref(false)
 const total = ref(0)
@@ -339,6 +351,14 @@ watch(
     timer = setTimeout(load, 260)
   },
   { deep: true }
+)
+
+/* 翻页后回到列表顶部，否则新一页一打开就停在中间 */
+watch(
+  () => query.pageNum,
+  () => {
+    if (listRef.value) listRef.value.scrollTop = 0
+  }
 )
 
 function resetQuery() {
@@ -432,11 +452,14 @@ onMounted(() => {
   applyContactFromRoute()
   searchContacts('')
   load()
+  onResize()
+  window.addEventListener('resize', onResize)
   // 手机中间按钮在别的页面记完一笔，这里要跟着刷新
   window.addEventListener('gift:records-changed', onSaved)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
   window.removeEventListener('gift:records-changed', onSaved)
 })
 </script>
@@ -818,12 +841,29 @@ onUnmounted(() => {
     background-clip: text;
     color: transparent;
   }
+  /* 按钮文案收短后，标题和三个按钮又能并回同一行 */
   .page-head {
+    flex-direction: row;
     align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
+
+  .page-head .page-title {
+    white-space: nowrap;
+  }
+
+  .head-ops {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-left: auto;
+  }
+
   .head-ops :deep(.el-button) {
-    padding: 7px 10px;
-    font-size: 13px;
+    margin-left: 0;
+    padding: 6px 10px;
+    font-size: 12.5px;
   }
   .filters {
     flex-wrap: wrap;
@@ -863,10 +903,12 @@ onUnmounted(() => {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    /* 换页时列表整块换掉，别让浏览器的滚动锚定把位置又拽回来 */
+    overflow-anchor: none;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 2px 12px calc(88px + env(safe-area-inset-bottom));
+    padding: 2px 12px 10px;
   }
   .list-panel::-webkit-scrollbar {
     width: 0;
@@ -882,15 +924,14 @@ onUnmounted(() => {
     display: none;
   }
   .pager-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    flex: none;
+    /* 下面留的是悬浮底栏的高度，多留一分就白白把翻页条推远 */
+    padding: 8px 12px calc(82px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line-2);
+    background: var(--bg);
   }
-  .pager-row :deep(.el-pagination) {
-    justify-content: center;
-  }
-  .total-hint {
-    text-align: center;
+  .pager-row .total-hint {
+    display: none;
   }
 }
 
