@@ -90,6 +90,7 @@
           remote
           :remote-method="searchContacts"
           :loading="contactLoading"
+          @visible-change="onContactDropdown"
         >
           <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
         </el-select>
@@ -335,18 +336,28 @@ function contactLabel(c) {
   return c.address ? `${c.name} · ${c.address}` : c.name
 }
 
+/* 对象候选等到下拉点开才拉，不点就不问后端；同一关键字不重复拉 */
+const contactKeyword = ref('')
+const listedKeyword = ref(null)
 async function searchContacts(kw) {
+  contactKeyword.value = kw || ''
   if (contactTimer) clearTimeout(contactTimer)
   contactLoading.value = true
   contactTimer = setTimeout(async () => {
     try {
-      contacts.value = await contactOptions(kw || '', 20)
+      contacts.value = await contactOptions(contactKeyword.value, 20)
+      listedKeyword.value = contactKeyword.value
     } catch (e) {
       contacts.value = []
     } finally {
       contactLoading.value = false
     }
   }, 220)
+}
+
+function onContactDropdown(open) {
+  if (!open || listedKeyword.value === contactKeyword.value) return
+  searchContacts(contactKeyword.value)
 }
 
 async function load() {
@@ -432,7 +443,6 @@ async function onExport() {
 }
 
 onMounted(() => {
-  searchContacts('')
   load()
   onWhoScroll()
   onNarrowResize()

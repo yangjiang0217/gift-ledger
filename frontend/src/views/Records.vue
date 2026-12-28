@@ -44,6 +44,7 @@
           remote
           :remote-method="searchContacts"
           :loading="contactLoading"
+          @visible-change="onContactDropdown"
         >
           <el-option
             v-for="c in contacts"
@@ -322,13 +323,21 @@ async function searchContacts(kw) {
   contactLoading.value = true
   contactTimer = setTimeout(async () => {
     try {
-      contacts.value = await contactOptions(kw || '', 20)
+      contacts.value = await contactOptions(contactKeyword.value, 20)
+      listedKeyword.value = contactKeyword.value
     } catch (e) {
       contacts.value = []
     } finally {
       contactLoading.value = false
     }
   }, 220)
+}
+
+/* 筛选对象的下拉点开才去拉候选，不点就不问后端；同一次打开不重复拉 */
+const listedKeyword = ref(null)
+function onContactDropdown(open) {
+  if (!open || listedKeyword.value === contactKeyword.value) return
+  searchContacts(contactKeyword.value)
 }
 
 async function load() {
@@ -450,7 +459,6 @@ watch(
 
 onMounted(() => {
   applyContactFromRoute()
-  searchContacts('')
   load()
   onResize()
   window.addEventListener('resize', onResize)

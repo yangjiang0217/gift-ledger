@@ -33,6 +33,7 @@
             :remote-method="searchContacts"
             :loading="contactLoading"
             @change="onContactPicked"
+            @visible-change="onContactDropdown"
           >
             <el-option v-for="c in contacts" :key="c.id" :label="contactLabel(c)" :value="c.id" />
             <template #empty>
@@ -182,7 +183,7 @@
 import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
-import { contactOptions, createContact } from '../api/contact'
+import { contactOptions, createContact, getContact } from '../api/contact'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -279,6 +280,9 @@ function contactLabel(c) {
   return c.address ? `${c.name} · ${c.address}` : c.name
 }
 
+/* 下拉已经拉过的关键字，避免每次点开都重复拉同一份候选 */
+const listedKeyword = ref(null)
+
 /* 对象上千个时不能一次拉全量，输入关键字（姓名或地址）再远程检索 */
 async function searchContacts(kw) {
   contactKeyword.value = kw || ''
@@ -291,12 +295,20 @@ async function searchContacts(kw) {
         list = [fixedContact.value, ...list]
       }
       contacts.value = list
+      listedKeyword.value = contactKeyword.value
     } catch (e) {
       contacts.value = fixedContact.value ? [fixedContact.value] : []
     } finally {
       contactLoading.value = false
     }
   }, 220)
+}
+
+/* 只有真的要换对象时才去拉候选：编辑这一笔只认它自己的对象，不额外问 20 个 */
+function onContactDropdown(open) {
+  if (!open) return
+  if (listedKeyword.value === contactKeyword.value) return
+  searchContacts(contactKeyword.value)
 }
 
 /* 记账基本都是当场记，日期默认今天 */
@@ -323,6 +335,9 @@ function onOpen() {
     version: null
   }
   Object.assign(form, props.record ? { ...base, ...props.record } : base)
+  contacts.value = []
+  contactKeyword.value = ''
+  listedKeyword.value = null
   /* 编辑时先把这条记录自带的对象名/地址塞进候选，免得下拉框回显成一串 ID */
   fixedContact.value =
     props.record && props.record.contactId
@@ -332,8 +347,27 @@ function onOpen() {
           address: props.record.contactAddress || ''
         }
       : null
+  /* 编辑这一笔只需要它自己的对象：候选里先只放它，等用户点开下拉再拉其余候选 */
+  if (fixedContact.value) {
+    contacts.value = [fixedContact.value]
+    listedKeyword.value = contactKeyword.value
+  } else if (form.contactId) {
+    loadOneContact(form.contactId)
+  }
   sessionCount.value = 0
-  searchContacts('')
+}
+
+/* 新建时若已经指到某个对象（对象页点「记一笔」），按 id 只取这一位 */
+async function loadOneContact(id) {
+  try {
+    const c = await getContact(id)
+    if (c) {
+      contacts.value = [c]
+      fixedContact.value = { id: c.id, name: c.name, address: c.address || '' }
+    }
+  } catch (e) {
+    /* 取不到就等用户自己搜 */
+  }
 }
 
 /* 记账时遇到新对象：就在这一笔里建档，姓名默认取刚才搜的词 */
@@ -437,7 +471,11 @@ async function onSave() {
     })
     ElMessage.success(`已记下第 ${sessionCount.value} 条`)
     emit('saved')
-    searchContacts('')
+    /* 下一条重新选对象：候选清空，等点开下拉再拉 */
+    fixedContact.value = null
+    contacts.value = []
+    contactKeyword.value = ''
+    listedKeyword.value = null
     await nextTick()
     contactSel.value?.focus?.()
   } finally {

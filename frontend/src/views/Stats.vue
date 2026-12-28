@@ -152,6 +152,7 @@
           :remote-method="searchContacts"
           :loading="contactLoading"
           @change="onPick"
+          @visible-change="onContactDropdown"
         >
           <el-option v-for="c in contactOptions" :key="c.id" :label="contactLabel(c)" :value="c.id" />
         </el-select>
@@ -200,18 +201,28 @@ function contactLabel(c) {
   return c.address ? `${c.name} · ${c.address}` : c.name
 }
 
+/* 下拉点开才拉候选，不点就不问后端；同一关键字不重复拉 */
+const contactKeyword = ref('')
+const listedKeyword = ref(null)
 async function searchContacts(kw) {
+  contactKeyword.value = kw || ''
   if (contactTimer) clearTimeout(contactTimer)
   contactLoading.value = true
   contactTimer = setTimeout(async () => {
     try {
-      contactOptions.value = await fetchContactOptions(kw || '', 20)
+      contactOptions.value = await fetchContactOptions(contactKeyword.value, 20)
+      listedKeyword.value = contactKeyword.value
     } catch (e) {
       contactOptions.value = []
     } finally {
       contactLoading.value = false
     }
   }, 220)
+}
+
+function onContactDropdown(open) {
+  if (!open || listedKeyword.value === contactKeyword.value) return
+  searchContacts(contactKeyword.value)
 }
 
 async function onPick(id) {
@@ -311,7 +322,6 @@ async function load() {
     reasonStats.value = await byReason({ limit: 12 })
     categoryStats.value = await byCategory({ limit: 12 })
     yearStats.value = await byYear()
-    searchContacts('')
   } finally {
     loading.value = false
   }
