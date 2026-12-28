@@ -91,7 +91,7 @@
       <div class="cell static">
         <span class="cell-main">
           <span class="cell-title">数据存放</span>
-          <span class="cell-desc">演示版数据保存在本机浏览器，清空浏览器数据即恢复初始示例</span>
+          <span class="cell-desc">账目存在服务器数据库里，换手机也在；想留底用上面的「一键备份下载」</span>
         </span>
       </div>
     </section>
