@@ -347,6 +347,11 @@ onBeforeUnmount(() => {
   margin-top: 16px;
 }
 
+/* 并排的两块靠 grid 的 gap 留白，别再叠全局 .panel + .panel 的 16px，否则右边这块整体低一截 */
+.duo > .panel + .panel {
+  margin-top: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -441,8 +446,11 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
+  /* 手机单列：块与块一律 12px，和全局 .panel + .panel 的手机间距对齐 */
   .duo {
     grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 12px;
   }
 }
 
@@ -801,6 +809,13 @@ onBeforeUnmount(() => {
   }
   .bar-val {
     display: none;
+  }
+}
+
+/* 放在基础 .stats-top 之后才盖得住桌面那份 16px，手机端跟面板间距统一成 12px */
+@media (max-width: 768px) {
+  .stats-top {
+    margin-bottom: 12px;
   }
 }
 </style>
