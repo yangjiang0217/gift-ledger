@@ -44,7 +44,7 @@
             link
             type="warning"
             :disabled="row.id === currentUserId"
-            :title="row.id === currentUserId ? '本人改密码请到「我的 → 登录密码」' : ''"
+            :title="row.id === currentUserId ? selfPwdHint : ''"
             @click="onResetPassword(row)"
           >
             重置密码
@@ -74,7 +74,7 @@
     </div>
 
     <el-dialog v-if="dialogVisible" v-model="dialogVisible" :title="form.id ? '编辑用户' : '新增用户'" width="420px">
-      <el-form :model="form" label-width="90px">
+      <el-form :model="form" label-width="auto" class="user-form">
         <el-form-item label="账号">
           <el-input v-model="form.username" :disabled="!!form.id" placeholder="登录账号" />
         </el-form-item>
@@ -87,13 +87,16 @@
             <el-option label="录入" value="normal" />
             <el-option label="只读" value="viewer" />
           </el-select>
-          <p v-if="roleLocked" class="pwd-tip">内置管理员的角色固定为管理员，不能改。</p>
         </el-form-item>
         <el-form-item v-if="!form.id" label="初始密码">
           <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
         </el-form-item>
-        <p v-else class="pwd-tip">要改密码用列表里的「重置密码」，由系统随机生成，不用手填。</p>
       </el-form>
+      <!-- 说明文字放到表单外，跟左边的标签同一列起头、通栏走到底，不再单独挤一行 -->
+      <div v-if="roleLocked || form.id" class="dlg-notes">
+        <p v-if="roleLocked" class="pwd-tip">内置管理员的角色固定为管理员，不能改。</p>
+        <p v-if="form.id" class="pwd-tip">要改密码用列表里的「重置密码」，系统随机生成。</p>
+      </div>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
@@ -115,7 +118,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listUsers, createUser, updateUser, changeUserStatus, resetUserPassword } from '../api/user'
 
@@ -135,6 +138,17 @@ const resetVisible = ref(false)
 const resetInfo = reactive({ name: '', username: '', password: '' })
 
 const roleLocked = computed(() => !!form.id && form.username === BUILTIN_ADMIN)
+
+/* 电脑端没有「我的」那一页，改自己的密码在右上角账号菜单里，文案按端区分 */
+const isPhone = ref(window.innerWidth <= 768)
+const onResize = () => {
+  isPhone.value = window.innerWidth <= 768
+}
+onMounted(() => window.addEventListener('resize', onResize))
+onUnmounted(() => window.removeEventListener('resize', onResize))
+const selfPwdHint = computed(() =>
+  isPhone.value ? '本人改密码请到「我的 → 登录密码」' : '本人改密码点右上角账号 →「改密码」'
+)
 
 const roleText = (r) => ({ admin: '管理员', normal: '录入', viewer: '只读' }[r] || r)
 
@@ -183,7 +197,7 @@ async function onSave() {
 
 async function onResetPassword(row) {
   if (row.id === currentUserId) {
-    ElMessage.info('本人改密码请到「我的 → 登录密码」，那里要填原密码')
+    ElMessage.info(selfPwdHint.value + '，那里要填原密码')
     return
   }
   await ElMessageBox.confirm(
@@ -246,8 +260,24 @@ onMounted(load)
   color: var(--ink-3);
 }
 
+/* 表单：标签在左、输入框在右，标签宽度按最长那条自适应，
+   不再固定 90px 留出一大块空档，左边标签贴着弹窗边、右边输入框贴右边，两边一样宽 */
+.user-form :deep(.el-form-item__label) {
+  font-size: 13px;
+  color: var(--ink-2);
+  padding-right: 12px;
+}
+
+/* 表单里的说明文字：表单下面单独一块，和标签同一列起头、通栏到底边 */
+.dlg-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 2px;
+}
+
 .pwd-tip {
-  margin: 0 0 0 90px;
+  margin: 0;
   font-size: 12.5px;
   color: var(--ink-3);
   line-height: 1.6;
