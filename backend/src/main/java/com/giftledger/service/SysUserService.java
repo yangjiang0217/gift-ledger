@@ -32,6 +32,13 @@ public class SysUserService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int RESET_PWD_LENGTH = 12;
 
+    /** 初始化时内置的管理员账号，改角色或停用会把自己锁在门外，一律不许动 */
+    private static final String BUILTIN_ADMIN = "admin";
+
+    private boolean isBuiltinAdmin(SysUser user) {
+        return user != null && BUILTIN_ADMIN.equals(user.getUsername());
+    }
+
     public List<SysUser> list() {
         PermissionGuard.requireAdmin();
         List<SysUser> users = sysUserMapper.selectList(
@@ -69,8 +76,12 @@ public class SysUserService {
         if (exist == null) {
             throw new BizException("用户不存在");
         }
+        if (isBuiltinAdmin(exist) && !"admin".equals(req.getRole())) {
+            // 内置管理员一旦被降级，用户管理、备份下载这些入口就再没人能打开
+            throw new BizException("内置管理员不能改成其他角色");
+        }
         exist.setRealName(req.getRealName());
-        exist.setRole(req.getRole());
+        exist.setRole(isBuiltinAdmin(exist) ? "admin" : req.getRole());
         if (StringUtils.hasText(req.getPassword())) {
             if (req.getPassword().length() < 6) {
                 throw new BizException("密码至少 6 位");
@@ -185,6 +196,9 @@ public class SysUserService {
         SysUser exist = sysUserMapper.selectById(id);
         if (exist == null) {
             throw new BizException("用户不存在");
+        }
+        if (status == 0 && isBuiltinAdmin(exist)) {
+            throw new BizException("内置管理员不能停用");
         }
         if (status == 0 && "admin".equals(exist.getRole())) {
             Long enabledAdmins = sysUserMapper.selectCount(new LambdaQueryWrapper<SysUser>()

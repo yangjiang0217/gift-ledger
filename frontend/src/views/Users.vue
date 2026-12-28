@@ -34,6 +34,7 @@
           <span class="account num">{{ row.username }}</span>
         </div>
         <span class="badge" :class="row.role">{{ roleText(row.role) }}</span>
+        <span v-if="isBuiltin(row)" class="builtin-tag">内置</span>
         <span class="state" :class="row.status === 0 ? 'off' : 'on'">
           {{ row.status === 0 ? '已停用' : '启用中' }}
         </span>
@@ -60,7 +61,8 @@
             v-else
             link
             type="danger"
-            :disabled="row.id === currentUserId"
+            :disabled="row.id === currentUserId || isBuiltin(row)"
+            :title="isBuiltin(row) ? '内置管理员不能停用' : (row.id === currentUserId ? '不能停用当前登录账号' : '')"
             @click="onToggleStatus(row, 0)"
           >
             停用
@@ -80,11 +82,12 @@
           <el-input v-model="form.realName" placeholder="如：妈妈" />
         </el-form-item>
         <el-form-item label="角色">
-          <el-select v-model="form.role" style="width: 100%">
+          <el-select v-model="form.role" :disabled="roleLocked" style="width: 100%">
             <el-option label="管理员" value="admin" />
             <el-option label="录入" value="normal" />
             <el-option label="只读" value="viewer" />
           </el-select>
+          <p v-if="roleLocked" class="pwd-tip">内置管理员的角色固定为管理员，不能改。</p>
         </el-form-item>
         <el-form-item v-if="!form.id" label="初始密码">
           <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
@@ -112,12 +115,16 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listUsers, createUser, updateUser, changeUserStatus, resetUserPassword } from '../api/user'
 
 const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
 const currentUserId = currentUser.userId
+
+/* 初始化时自带的管理员，后端也拦着不让改角色、不让停用 */
+const BUILTIN_ADMIN = 'admin'
+const isBuiltin = (row) => !!row && row.username === BUILTIN_ADMIN
 
 const list = ref([])
 const loading = ref(false)
@@ -126,6 +133,8 @@ const saving = ref(false)
 const form = reactive({ id: null, username: '', realName: '', role: 'normal', password: '' })
 const resetVisible = ref(false)
 const resetInfo = reactive({ name: '', username: '', password: '' })
+
+const roleLocked = computed(() => !!form.id && form.username === BUILTIN_ADMIN)
 
 const roleText = (r) => ({ admin: '管理员', normal: '录入', viewer: '只读' }[r] || r)
 
@@ -313,6 +322,16 @@ onMounted(load)
 .badge.viewer {
   background: #eef1f5;
   color: #5f6f84;
+}
+
+/* 内置管理员：角色与状态都锁死，列表里给个标记免得有人找不到入口 */
+.builtin-tag {
+  flex: none;
+  font-size: 11px;
+  color: #8a6b2f;
+  background: rgba(255, 196, 74, 0.18);
+  border-radius: 6px;
+  padding: 1px 7px;
 }
 
 .user-panel {
