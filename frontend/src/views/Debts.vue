@@ -383,16 +383,26 @@ function onContactDropdown(open) {
   searchContacts(contactKeyword.value)
 }
 
-async function load() {
+/* 汇总（应收/应付/净债权 + 每个对象的余额）和筛出来的流水互不相干：
+   换筛选、点某个对象只重查流水，汇总不动 */
+async function loadSummary() {
+  summary.value = await debtSummary()
+}
+
+async function loadList() {
   loading.value = true
   try {
-    const [page, sum] = await Promise.all([pageDebts({ ...query }), debtSummary()])
+    const page = await pageDebts({ ...query })
     list.value = page.records
     total.value = page.total
-    summary.value = sum
   } finally {
     loading.value = false
   }
+}
+
+/* 只有真改了账（新增/编辑/作废/恢复、别的页面改完）才连汇总一起刷 */
+function refresh() {
+  return Promise.all([loadSummary(), loadList()])
 }
 
 let timer = null
@@ -400,7 +410,7 @@ watch(
   () => ({ ...query }),
   () => {
     if (timer) clearTimeout(timer)
-    timer = setTimeout(load, 260)
+    timer = setTimeout(loadList, 260)
   },
   { deep: true }
 )
@@ -437,10 +447,18 @@ function openEdit(row) {
   dialogVisible.value = true
 }
 
+/* 本页改动：刷自己，再把「账变了」告诉别的页面（带上出处，免得自己再接一遍自己的通知） */
 function onSaved() {
   query.pageNum = 1
-  load()
-  window.dispatchEvent(new Event('gift:records-changed'))
+  refresh()
+  window.dispatchEvent(new CustomEvent('gift:records-changed', { detail: { from: 'debts' } }))
+}
+
+/* 别的页面改了账：只刷新自己，不再回发事件 */
+function onExternalChange(e) {
+  if (e && e.detail && e.detail.from === 'debts') return
+  query.pageNum = 1
+  refresh()
 }
 
 function onVoidedChange() {
@@ -465,8 +483,7 @@ async function onToggleStatus(row, status) {
   )
   await changeRecordStatus(row.id, status)
   ElMessage.success(off ? '已作废' : '已恢复')
-  load()
-  window.dispatchEvent(new Event('gift:records-changed'))
+  onSaved()
 }
 
 async function onExport() {
@@ -476,16 +493,17 @@ async function onExport() {
 }
 
 onMounted(() => {
-  load()
+  loadSummary()
+  loadList()
   onWhoScroll()
   onNarrowResize()
-  window.addEventListener('gift:records-changed', onSaved)
+  window.addEventListener('gift:records-changed', onExternalChange)
   window.addEventListener('resize', onWhoScroll)
   window.addEventListener('resize', onNarrowResize)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('gift:records-changed', onSaved)
+  window.removeEventListener('gift:records-changed', onExternalChange)
   window.removeEventListener('resize', onWhoScroll)
   window.removeEventListener('resize', onNarrowResize)
 })
