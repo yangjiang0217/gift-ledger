@@ -62,13 +62,11 @@
     </div>
 
     <div v-if="list.length" class="pager-row">
-      <el-pagination
-        v-model:current-page="query.pageNum"
+      <ListPager
+        v-model:page-num="query.pageNum"
         v-model:page-size="query.pageSize"
         :page-sizes="[20, 50, 100]"
         :total="total"
-        layout="sizes, prev, pager, next"
-        background
         @current-change="load"
         @size-change="reload"
       />
@@ -80,6 +78,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listLogs } from '../api/log'
+/* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
+import ListPager from '../components/ListPager.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -369,7 +369,7 @@ onMounted(load)
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: 10px;
   }
 
   .log-panel::-webkit-scrollbar {
@@ -419,14 +419,9 @@ onMounted(load)
 
   .pager-row {
     flex: none;
-    justify-content: center;
-    padding: 8px 0 2px;
-  }
-
-  .pager-row :deep(.el-pagination) {
-    flex-wrap: wrap;
-    justify-content: center;
-    row-gap: 6px;
+    padding: 8px 12px calc(82px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line-2);
+    background: var(--bg);
   }
 }
 </style>

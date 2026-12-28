@@ -28,7 +28,7 @@
       </div>
     </div>
 
-    <div v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
+    <div ref="gridRef" v-loading="loading" class="grid" :class="{ 'no-pager': total <= pageSize }">
       <article
         v-for="row in list"
         :key="row.id"
@@ -91,14 +91,11 @@
 
     <div v-if="total > pageSize" class="pager-row">
       <span class="total-hint num">第 {{ pageNum }} / {{ totalPages }} 页</span>
-      <el-pagination
-        v-model:current-page="pageNum"
+      <ListPager
+        v-model:page-num="pageNum"
         :page-size="pageSize"
         :total="total"
         layout="prev, pager, next"
-        background
-        small
-        hide-on-single-page
       />
     </div>
 
@@ -130,11 +127,15 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageContacts, createContact, updateContact, changeContactStatus } from '../api/contact'
 import { byContact } from '../api/stats'
+/* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
+import ListPager from '../components/ListPager.vue'
 
 const user = JSON.parse(localStorage.getItem('user') || '{}')
 const writable = computed(() => user.role !== 'viewer')
 
 const list = ref([])
+/* 手机上是整块列表自己滚，翻页要能把它拨回顶部 */
+const gridRef = ref(null)
 const statsMap = ref({})
 const loading = ref(false)
 const keyword = ref('')
@@ -198,7 +199,11 @@ watch(keyword, () => {
   }, 260)
 })
 
-watch(pageNum, () => load())
+/* 翻页后回到列表顶部，否则第二页一打开就停在中间 */
+watch(pageNum, () => {
+  if (gridRef.value) gridRef.value.scrollTop = 0
+  load()
+})
 
 /* 切换“显示已停用”时回到第一页重查 */
 function reload() {
@@ -555,13 +560,12 @@ onUnmounted(() => {
   }
   .pager-row {
     flex: none;
-    padding: 8px 2px calc(84px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(82px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line-2);
+    background: var(--bg);
   }
   .pager-row .total-hint {
     display: none;
-  }
-  .pager-row :deep(.el-pagination) {
-    margin-left: auto;
   }
 }
 </style>
