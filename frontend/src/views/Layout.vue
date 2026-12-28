@@ -51,6 +51,8 @@
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item disabled>{{ roleText }} · {{ user.username }}</el-dropdown-item>
+                  <!-- 自己改密码的入口：电脑端没有「我的」那一页，放在账号菜单里 -->
+                  <el-dropdown-item command="password" divided>改密码</el-dropdown-item>
                   <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -141,6 +143,9 @@
     :default-kind="quickKind"
     @saved="onQuickSaved"
   />
+
+  <!-- 自己改密码：电脑端从右上角账号菜单进 -->
+  <ChangePasswordDialog v-model="pwdVisible" />
 </template>
 
 <script setup>
@@ -149,6 +154,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useBackup } from '../composables/useBackup'
 import { getCurrentUser } from '../api/auth'
 import RecordDialog from '../components/RecordDialog.vue'
+import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -304,9 +310,12 @@ function onLogout() {
   router.replace('/login')
 }
 
-/* 右上角头像菜单：目前只有退出登录 */
+/* 右上角头像菜单：改密码 / 退出登录 */
+const pwdVisible = ref(false)
+
 function onUserMenu(cmd) {
   if (cmd === 'logout') onLogout()
+  if (cmd === 'password') pwdVisible.value = true
 }
 </script>
 
