@@ -3,6 +3,7 @@ package com.giftledger.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.giftledger.common.BizException;
+import com.giftledger.common.LikeSql;
 import com.giftledger.dto.RecordExportVO;
 import com.giftledger.dto.RecordQuery;
 import com.giftledger.dto.RangeCheckVO;
@@ -275,10 +276,10 @@ public class RecordService {
             qw.eq(GiftRecord::getDirection, query.getDirection());
         }
         if (StringUtils.hasText(query.getReason())) {
-            qw.like(GiftRecord::getReason, query.getReason());
+            qw.like(GiftRecord::getReason, LikeSql.escape(query.getReason()));
         }
         if (StringUtils.hasText(query.getKeyword())) {
-            String kw = query.getKeyword().trim();
+            String kw = LikeSql.escape(query.getKeyword().trim());
             // 对象姓名/地址也可能重名，先查出匹配的对象，再与记录字段一起做 OR
             List<Long> contactIds = contactMapper.selectList(new LambdaQueryWrapper<Contact>()
                             .and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw)))

@@ -2,6 +2,7 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.giftledger.common.LikeSql;
 import com.giftledger.entity.OpLog;
 import com.giftledger.entity.SysUser;
 import com.giftledger.mapper.OpLogMapper;
@@ -150,7 +151,7 @@ public class OpLogService {
             qw.eq(OpLog::getAction, action.trim());
         }
         if (StringUtils.hasText(keyword)) {
-            String kw = keyword.trim();
+            String kw = LikeSql.escape(keyword.trim());
             qw.and(w -> w.like(OpLog::getUsername, kw)
                     .or().like(OpLog::getRealName, kw)
                     .or().like(OpLog::getDetail, kw)

@@ -3,6 +3,7 @@ package com.giftledger.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.giftledger.common.BizException;
+import com.giftledger.common.LikeSql;
 import com.giftledger.entity.Contact;
 import com.giftledger.mapper.ContactMapper;
 import com.giftledger.security.PermissionGuard;
@@ -25,7 +26,7 @@ public class ContactService {
     public Page<Contact> page(int pageNum, int pageSize, String keyword, boolean includeDisabled) {
         LambdaQueryWrapper<Contact> qw = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
-            String kw = keyword.trim();
+            String kw = LikeSql.escape(keyword.trim());
             qw.and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw));
         }
         // 默认只看启用的；已停用的要显式要，避免误选到停用对象
@@ -42,7 +43,7 @@ public class ContactService {
     public List<Contact> options(String keyword, int limit) {
         LambdaQueryWrapper<Contact> qw = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
-            String kw = keyword.trim();
+            String kw = LikeSql.escape(keyword.trim());
             qw.and(w -> w.like(Contact::getName, kw).or().like(Contact::getAddress, kw));
         }
         // 记账选对象时只给启用的
@@ -54,8 +55,9 @@ public class ContactService {
     public List<Contact> list(String keyword) {
         LambdaQueryWrapper<Contact> qw = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(keyword)) {
-            qw.and(w -> w.like(Contact::getName, keyword)
-                    .or().like(Contact::getAddress, keyword));
+            String kw = LikeSql.escape(keyword.trim());
+            qw.and(w -> w.like(Contact::getName, kw)
+                    .or().like(Contact::getAddress, kw));
         }
         qw.eq(Contact::getStatus, 1);
         qw.orderByDesc(Contact::getUpdatedAt);
