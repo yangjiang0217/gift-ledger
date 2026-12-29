@@ -355,7 +355,8 @@ function money(v) {
 function netText(v) {
   const n = Number(v || 0)
   if (n === 0) return '¥0.00'
-  return (n > 0 ? '' : '-') + '¥' + Math.abs(n).toFixed(2)
+  // 负号用与统计页同一个减号（−），别一个页面 − 一个页面 -，并排看会以为是两种写法
+  return (n > 0 ? '' : '−') + '¥' + Math.abs(n).toFixed(2)
 }
 
 function contactLabel(c) {
