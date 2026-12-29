@@ -44,7 +44,7 @@
       >
         <div class="who-head">
           <span>按对象看余额</span>
-          <em>点一行就筛出他的往来，再点「清空」回全部</em>
+          <em>点一行就筛出他的往来，再点同一张卡回全部</em>
         </div>
         <!-- 滚动条用 Element 自己的 el-scrollbar：悬停才显、细圆角、不占位置 -->
         <el-scrollbar

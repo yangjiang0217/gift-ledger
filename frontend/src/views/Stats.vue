@@ -290,13 +290,21 @@ function pct(v, max) {
 function useCountUp(source, duration = 720) {
   const shown = ref(0)
   let raf = null
+  let timer = null
   watch(
     source,
     (target) => {
       const to = Number(target || 0)
+      cancelAnimationFrame(raf)
+      clearTimeout(timer)
+      /* 页面在后台（或浏览器没在出帧）时 requestAnimationFrame 不回调，
+         光靠动画会把数字一直卡在 0，这里直接落到目标值 */
+      if (document.hidden) {
+        shown.value = to
+        return
+      }
       const from = Number(shown.value || 0)
       const t0 = performance.now()
-      cancelAnimationFrame(raf)
       const step = (t) => {
         const p = Math.min(1, (t - t0) / duration)
         const eased = 1 - Math.pow(1 - p, 3)
@@ -304,10 +312,18 @@ function useCountUp(source, duration = 720) {
         if (p < 1) raf = requestAnimationFrame(step)
       }
       raf = requestAnimationFrame(step)
+      /* 兜底：万一这一帧没排上队，动画时长到了就直接显示最终值，不给用户留个 0 */
+      timer = setTimeout(() => {
+        cancelAnimationFrame(raf)
+        shown.value = to
+      }, duration + 120)
     },
     { immediate: true }
   )
-  onBeforeUnmount(() => cancelAnimationFrame(raf))
+  onBeforeUnmount(() => {
+    cancelAnimationFrame(raf)
+    clearTimeout(timer)
+  })
   return shown
 }
 
