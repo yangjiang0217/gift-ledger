@@ -71,13 +71,13 @@
         class="record-table desk-table"
         :row-class-name="rowClass"
       >
-        <el-table-column prop="recordDate" label="日期" width="112">
+        <el-table-column prop="recordDate" label="日期" width="118">
           <template #default="{ row }">
             <span class="num date-cell">{{ row.recordDate }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="往来对象" min-width="166">
+        <el-table-column label="往来对象" :min-width="compact ? 148 : 166">
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
@@ -100,20 +100,20 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="reason" label="事由" min-width="88">
+        <el-table-column prop="reason" label="事由" :min-width="compact ? 78 : 88">
           <template #default="{ row }">
             <span class="reason">{{ row.reason || '—' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="giftCategory" label="类型" min-width="86">
+        <el-table-column v-if="!compact" prop="giftCategory" label="类型" min-width="86">
           <template #default="{ row }">
             <span v-if="row.giftCategory" class="kind">{{ row.giftCategory }}</span>
             <span v-else class="muted">—</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="金额" width="118" align="right">
+        <el-table-column label="金额" :width="compact ? 108 : 118" align="right">
           <template #default="{ row }">
             <span class="amount num" :class="row.direction === '收到' ? 'in' : 'out'">
               {{ row.amount != null ? '¥' + Number(row.amount).toFixed(2) : '—' }}
@@ -269,12 +269,15 @@ const list = ref([])
 /* 手机上列表自己滚，翻页要能把它拨回顶部 */
 const listRef = ref(null)
 
-/* 桌面窗口窄于 1200 时先收掉明细/备注，保证「操作」列始终露得出来 */
+/* 桌面窗口窄于 1270 时先收掉明细/备注，保证「操作」列始终露得出来 */
 const narrow = ref(window.innerWidth < 1270)
+/* 再窄一点（约 1060 以下）连「类型」也收掉：六列最小宽度合计会顶破可视区，操作列就被挤到横向滚动里 */
+const compact = ref(window.innerWidth < 1060)
 /* 手机上页头三个按钮文案收短，电脑端保持「区间核对 / 导出 Excel / 导入 Excel」 */
 const isPhone = ref(window.innerWidth <= 768)
 function onResize() {
   narrow.value = window.innerWidth < 1270
+  compact.value = window.innerWidth < 1060
   isPhone.value = window.innerWidth <= 768
 }
 const contacts = ref([])

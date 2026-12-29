@@ -120,13 +120,13 @@
         class="debt-table desk-table"
         :row-class-name="rowClass"
       >
-        <el-table-column prop="recordDate" label="日期" width="112">
+        <el-table-column prop="recordDate" label="日期" width="118">
           <template #default="{ row }">
             <span class="num date-cell">{{ row.recordDate }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="往来对象" min-width="200">
+        <el-table-column label="往来对象" :min-width="compact ? 168 : 200">
           <template #default="{ row }">
             <span class="person">
               <span class="avatar-sm">{{ (row.contactName || '?').slice(0, 1) }}</span>
@@ -308,10 +308,13 @@ function onWhoWheel(e) {
 
 /* 桌面窗口窄于 1200 时收掉备注列，别把「操作」挤出屏幕 */
 const narrow = ref(window.innerWidth < 1200)
+/* 更窄时把固定的日期、金额列各收一点，让六列正好压进可视区，操作列不用横向滚动 */
+const compact = ref(window.innerWidth < 1060)
 /* 手机上按钮文案收短：导出 Excel → 导出，和记录页保持一致 */
 const isPhone = ref(window.innerWidth <= 768)
 function onNarrowResize() {
   narrow.value = window.innerWidth < 1200
+  compact.value = window.innerWidth < 1060
   isPhone.value = window.innerWidth <= 768
 }
 

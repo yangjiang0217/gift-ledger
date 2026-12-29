@@ -373,11 +373,11 @@ onUnmounted(() => {
   transition: opacity 0.12s ease, box-shadow 0.18s, transform 0.18s, border-color 0.18s;
 }
 
-/* 电脑端卡片定高：有的对象有统计条、有备注，有的没有，不定高的话每页总高都不一样，翻页会上下跳。
-   手机单列、分页条钉在底部，不需要定高 */
+/* 电脑端卡片给个最小高度：同一行的卡片自动等高、翻页不会上下跳。
+   高度按「头像行 + 统计条 + 操作条 + 内外边距」的实际内容定，别留太大空白 */
 @media (min-width: 769px) {
   .person-card {
-    min-height: 197px;
+    min-height: 152px;
   }
 
   /* 电脑端整页不滚：标题、搜索、页码钉着，只有卡片网格自己滚，
@@ -599,8 +599,21 @@ onUnmounted(() => {
     background-clip: text;
     color: transparent;
   }
+  /* 手机上搜索框和「显示已停用」挤一行，别让开关单独占一行吃掉列表高度 */
+  .search-bar {
+    padding: 10px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
   .search-bar .kw {
-    width: 100%;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .search-bar .show-off {
+    flex: none;
+    margin-left: 0;
+    gap: 5px;
   }
   .search-bar .tip {
     display: none;

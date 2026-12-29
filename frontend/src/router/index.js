@@ -16,7 +16,9 @@ const routes = [
       { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue'), meta: { title: '操作日志' } },
       { path: 'me', name: 'Me', component: () => import('../views/MobileMe.vue'), meta: { title: '我的' } }
     ]
-  }
+  },
+  /* 地址栏敲错或不认识的老链接别留一片空白，直接回首页 */
+  { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
 // 同源部署（nginx 托管）用 history 模式，由 try_files 兜底；
@@ -33,8 +35,8 @@ router.beforeEach((to) => {
   const token = localStorage.getItem('token')
   if (to.path !== '/login' && !token) return '/login'
   if (to.path === '/login' && token) return '/'
-  // 操作日志只有管理员能看，非管理员直接访问地址栏也回主页
-  if (to.path === '/logs') {
+  // 操作日志与用户管理只有管理员能进，非管理员直接敲地址栏也回主页
+  if (to.path === '/logs' || to.path === '/users') {
     const user = JSON.parse(localStorage.getItem('user') || '{}')
     if (user.role !== 'admin') return '/stats'
   }

@@ -482,7 +482,8 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
   }
 
   .f-action {
-    width: calc(50% - 4px);
+    flex: 0 0 112px;
+    width: auto;
   }
 
   .f-key {
@@ -491,8 +492,10 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
     min-width: 0;
   }
 
+  /* 日期区间单独占第二行，「查询」按钮留在第一行右端：三行压成两行，列表多露一截 */
   .f-date {
-    width: 100%;
+    flex: 1 1 100%;
+    order: 3;
   }
 
   .filters {
@@ -500,9 +503,10 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
     margin-bottom: 10px;
   }
 
-  /* 日期占满一行后，查询按钮落到下一行左端会显得零散，靠右收口 */
   .filters > .el-button {
-    margin-left: auto;
+    flex: none;
+    order: 2;
+    margin-left: 0;
   }
 
   .log-row {
