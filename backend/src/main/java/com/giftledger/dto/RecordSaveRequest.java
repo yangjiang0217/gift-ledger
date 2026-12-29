@@ -1,6 +1,7 @@
 package com.giftledger.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.OptBoolean;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -16,8 +17,10 @@ public class RecordSaveRequest {
     @NotNull(message = "请选择往来对象")
     private Long contactId;
 
+    /** 日期格式写死 yyyy-MM-dd，且不许宽松解析：Jackson 默认会把 2026-02-30 悄悄改成 2026-02-28，账就记错天了。
+     *  pattern 里用 uuuu 而不是 yyyy：严格模式下 yyyy 是「纪元年份」，缺纪元字段会解析失败，连正常日期都收不下。 */
     @NotNull(message = "请选择日期")
-    @JsonFormat(pattern = "yyyy-MM-dd")
+    @JsonFormat(pattern = "uuuu-MM-dd", lenient = OptBoolean.FALSE)
     private LocalDate recordDate;
 
     private String reason;

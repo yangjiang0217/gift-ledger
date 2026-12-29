@@ -17,6 +17,7 @@
           v-model="keyword"
           class="kw"
           placeholder="搜索姓名或地址"
+          maxlength="50"
           clearable
           :prefix-icon="Search"
         />

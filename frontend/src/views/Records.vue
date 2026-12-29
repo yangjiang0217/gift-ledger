@@ -27,6 +27,7 @@
         v-model="query.keyword"
         class="kw"
         placeholder="搜对象、地址、事由"
+        maxlength="50"
         clearable
         :prefix-icon="Search"
       />
@@ -432,7 +433,8 @@ async function onToggleStatus(row, status) {
 async function onExport() {
   const blob = await exportRecords({ ...query })
   saveBlob(blob, '人情记录.xlsx')
-  ElMessage.success('已导出')
+  // 作废的账后端一律不进导出文件，勾了「显示已作废」时得说清楚，免得对着页数核对差一条
+  ElMessage.success(query.includeVoided ? '已导出（已作废的记录不进导出文件）' : '已导出')
 }
 
 /* 导完一批：回到第一页看新数据；对象和记录都可能变了，顺手通知别处刷新 */

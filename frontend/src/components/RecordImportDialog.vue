@@ -115,6 +115,12 @@ function onPick(e) {
     e.target.value = ''
     return
   }
+  // 后端上限 10MB，选文件时就拦一下，别等整个文件传上去再被退回
+  if (picked.size > 10 * 1024 * 1024) {
+    ElMessage.error('文件太大，单次最多 10MB，请拆分后再导')
+    e.target.value = ''
+    return
+  }
   file.value = picked
   result.value = null
 }

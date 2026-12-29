@@ -9,6 +9,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -67,6 +68,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestPartException.class)
     public Result<Void> handleMissingPart(MissingServletRequestPartException e) {
         return Result.error(HttpStatus.BAD_REQUEST.value(), "缺少上传内容「" + e.getRequestPartName() + "」");
+    }
+
+    /** 上传超过大小上限：它是 MultipartException 的子类，先说清是「太大」而不是「没选文件」 */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<Void> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        log.warn("上传文件过大：{}", e.getMessage());
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "文件太大，单次最多 10MB，请拆分后再导");
     }
 
     /** 请求根本不是表单上传（例如没带文件、或用了 JSON） */

@@ -16,6 +16,7 @@
       <el-input
         v-model="query.keyword"
         :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情'"
+        maxlength="50"
         clearable
         class="f-key"
         @keyup.enter="reload"

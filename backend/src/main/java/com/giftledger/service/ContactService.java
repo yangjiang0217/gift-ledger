@@ -98,6 +98,10 @@ public class ContactService {
         if (!StringUtils.hasText(contact.getName())) {
             throw new BizException("对象姓名不能为空");
         }
+        // 长度按表字段来：超了在库里会直接报错，用户只看到“系统繁忙”，这里提前说清楚
+        checkLength(contact.getName(), 50, "对象姓名");
+        checkLength(contact.getAddress(), 200, "对象地址");
+        checkLength(contact.getRemark(), 500, "备注");
 
         LambdaQueryWrapper<Contact> qw = new LambdaQueryWrapper<Contact>()
                 .eq(Contact::getName, contact.getName());
@@ -119,9 +123,14 @@ public class ContactService {
         }
     }
 
+    private void checkLength(String value, int max, String label) {
+        if (value != null && value.length() > max) {
+            throw new BizException(label + "最多 " + max + " 个字，现在有 " + value.length() + " 个");
+        }
+    }
+
     /** 日志详情：姓名（地址） */
-    private String describe(Contact c) {
-        if (c == null) {
+    private String describe(Contact c) {        if (c == null) {
             return "对象未知";
         }
         return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
