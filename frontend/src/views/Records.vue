@@ -391,6 +391,8 @@ function resetQuery() {
   query.contactId = null
   query.includeVoided = false
   query.pageNum = 1
+  // 从对象页/统计页带地址栏参数进来的，重置时把参数一起去掉：否则刷新一下又按那个人筛回来，看着像重置没生效
+  if (route.query.contactId) router.replace({ path: '/records' })
 }
 
 function goDebts() {
