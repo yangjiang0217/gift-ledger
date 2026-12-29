@@ -54,15 +54,30 @@ public class SysUserService {
         if (!StringUtils.hasText(req.getPassword()) || req.getPassword().length() < 6) {
             throw new BizException("密码不能为空且至少 6 位");
         }
+        String username = req.getUsername() == null ? "" : req.getUsername().trim();
+        if (!StringUtils.hasText(username)) {
+            throw new BizException("账号不能为空");
+        }
+        // 库里两个字段都是 varchar(50)，超了只会抛 500「系统繁忙」，这里说清楚
+        if (username.length() > 50) {
+            throw new BizException("账号最多 50 个字符，现在有 " + username.length() + " 个");
+        }
+        String realName = req.getRealName() == null ? "" : req.getRealName().trim();
+        if (!StringUtils.hasText(realName)) {
+            throw new BizException("姓名不能为空");
+        }
+        if (realName.length() > 50) {
+            throw new BizException("姓名最多 50 个字符，现在有 " + realName.length() + " 个");
+        }
         Long exists = sysUserMapper.selectCount(
-                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, req.getUsername().trim()));
+                new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
         if (exists != null && exists > 0) {
             throw new BizException("账号已存在");
         }
         SysUser user = new SysUser();
-        user.setUsername(req.getUsername().trim());
+        user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
-        user.setRealName(req.getRealName());
+        user.setRealName(realName);
         user.setRole(req.getRole());
         sysUserMapper.insert(user);
         opLogService.record(OpLogService.USER_CREATE, "USER", user.getId(),
@@ -82,7 +97,19 @@ public class SysUserService {
             // 内置管理员一旦被降级，用户管理、备份下载这些入口就再没人能打开
             throw new BizException("内置管理员不能改成其他角色");
         }
-        exist.setRealName(req.getRealName());
+        // 账号名是登录凭据，建好就不再改：原来这里静默忽略，前端提示保存成功、其实没变
+        String wantName = req.getUsername() == null ? "" : req.getUsername().trim();
+        if (StringUtils.hasText(wantName) && !wantName.equals(exist.getUsername())) {
+            throw new BizException("账号名不能改，需要换登录账号请新建一个账号");
+        }
+        String realName = req.getRealName() == null ? "" : req.getRealName().trim();
+        if (!StringUtils.hasText(realName)) {
+            throw new BizException("姓名不能为空");
+        }
+        if (realName.length() > 50) {
+            throw new BizException("姓名最多 50 个字符，现在有 " + realName.length() + " 个");
+        }
+        exist.setRealName(realName);
         exist.setRole(isBuiltinAdmin(exist) ? "admin" : req.getRole());
         if (StringUtils.hasText(req.getPassword())) {
             if (req.getPassword().length() < 6) {

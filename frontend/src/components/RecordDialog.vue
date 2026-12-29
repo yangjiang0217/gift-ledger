@@ -75,7 +75,7 @@
       </el-form-item>
       <el-form-item v-if="isGift" label="事由">
         <div class="reason-wrap">
-          <el-input v-model="form.reason" placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
+          <el-input v-model="form.reason" maxlength="50" show-word-limit placeholder="结婚 / 满月 / 乔迁 / 生日 / 丧事" />
           <div class="quick-reasons">
             <button
               v-for="r in reasonPresets"
@@ -106,6 +106,7 @@
             v-model="form.amount"
             :precision="2"
             :min="0"
+            :max="9999999999.99"
             style="width: 100%"
             :placeholder="isGift ? '不清楚可以留空' : '借还的金额要填'"
           />
@@ -133,10 +134,10 @@
         </div>
       </el-form-item>
       <el-form-item v-if="isGift" label="明细">
-        <el-input v-model="form.giftContent" placeholder="物品名称 / 说明" />
+        <el-input v-model="form.giftContent" maxlength="200" placeholder="物品名称 / 说明" />
       </el-form-item>
       <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" />
+        <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -167,14 +168,14 @@
   >
     <el-form :model="newContact" label-width="60px">
       <el-form-item label="姓名">
-        <el-input v-model="newContact.name" placeholder="如：张三" />
+        <el-input v-model="newContact.name" maxlength="50" placeholder="如：张三" />
       </el-form-item>
       <el-form-item label="地址">
-        <el-input v-model="newContact.address" placeholder="如：幸福小区 3-2-501" />
+        <el-input v-model="newContact.address" maxlength="200" placeholder="如：幸福小区 3-2-501" />
         <div class="form-tip">重名时必填，用来区分是哪一位</div>
       </el-form-item>
       <el-form-item label="备注">
-        <el-input v-model="newContact.remark" placeholder="选填，如：大舅" />
+        <el-input v-model="newContact.remark" maxlength="500" placeholder="选填，如：大舅" />
       </el-form-item>
     </el-form>
     <template #footer>

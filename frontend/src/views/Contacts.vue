@@ -103,14 +103,14 @@
     <el-dialog v-if="dialogVisible" v-model="dialogVisible" :title="form.id ? '编辑对象' : '新增对象'" width="420px">
       <el-form :model="form" label-width="60px">
         <el-form-item label="姓名">
-          <el-input v-model="form.name" placeholder="如：张三" />
+          <el-input v-model="form.name" maxlength="50" placeholder="如：张三" />
         </el-form-item>
         <el-form-item label="地址">
-          <el-input v-model="form.address" placeholder="如：幸福小区 3-2-501" />
+          <el-input v-model="form.address" maxlength="200" placeholder="如：幸福小区 3-2-501" />
           <div class="form-tip">出现同名对象时必填，用来区分是哪一位</div>
         </el-form-item>
         <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填，如：大舅、老同事" />
+          <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit placeholder="选填，如：大舅、老同事" />
         </el-form-item>
       </el-form>
       <template #footer>
