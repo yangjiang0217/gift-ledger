@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.io.BufferedInputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -60,7 +61,10 @@ public class RecordImportService {
             throw new BizException("只支持 .xlsx 或 .xls 文件");
         }
 
-        List<Row> rows = readRows(in);
+        BufferedInputStream bin = new BufferedInputStream(in);
+        // 改扩展名冒充 Excel 的文件，EasyExcel 会当成空表读，提示成「表格里没有数据行」很误导，先看文件头
+        checkExcelMagic(bin);
+        List<Row> rows = readRows(bin);
         // 中间的空行不算数据行，也不参与校验
         rows.removeIf(row -> isBlank(row.data));
 
@@ -304,6 +308,25 @@ public class RecordImportService {
         Long id = contactService.create(contact);
         counter.createdContacts++;
         return id;
+    }
+
+    /** .xlsx 是 zip（PK 开头），.xls 是 OLE 复合文档（D0 CF 11 E0 开头）；都不是就说明文件被改过扩展名 */
+    private void checkExcelMagic(BufferedInputStream in) {
+        byte[] head = new byte[8];
+        int n;
+        try {
+            in.mark(8);
+            n = in.read(head);
+            in.reset();
+        } catch (Exception e) {
+            throw new BizException("文件读不出来，请重新选择");
+        }
+        boolean zip = n >= 2 && head[0] == 'P' && head[1] == 'K';
+        boolean ole = n >= 4 && (head[0] & 0xFF) == 0xD0 && (head[1] & 0xFF) == 0xCF
+                && (head[2] & 0xFF) == 0x11 && (head[3] & 0xFF) == 0xE0;
+        if (!zip && !ole) {
+            throw new BizException("这个文件不是真正的 Excel，可能是别的文件改了扩展名；请用「导出 Excel」的文件当模板");
+        }
     }
 
     private List<Row> readRows(InputStream in) {

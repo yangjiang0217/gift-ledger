@@ -242,6 +242,10 @@ public class RecordService {
             if (amount.signum() == 0 && record.getAmount().signum() > 0) {
                 throw new BizException("金额太小，最少 0.01 元");
             }
+            // 库里是 decimal(12,2)，再大就写不进去，直接报 500 系统繁忙，这里先拦成能看懂的提示
+            if (amount.compareTo(MAX_AMOUNT) > 0) {
+                throw new BizException("金额太大，单笔最多 9999999999.99 元；真有这么大的一笔请拆成多条");
+            }
             record.setAmount(amount);
         }
         String kind = StringUtils.hasText(record.getRecordKind()) ? record.getRecordKind() : KIND_GIFT;
@@ -375,6 +379,8 @@ public class RecordService {
     public static final String KIND_GIFT = "gift";
     public static final String KIND_DEBT = "debt";
     private static final List<String> DEBT_SUB_TYPES = Arrays.asList("lend", "collect", "borrow", "repay");
+    /** 金额列是 decimal(12,2)，超出这个数就是写不进去，提前拦成业务提示 */
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
 
     public static String debtLabel(String subType) {
         if (subType == null) {
