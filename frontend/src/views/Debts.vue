@@ -412,9 +412,19 @@ function refresh() {
 }
 
 let timer = null
+/* 上一次的筛选值。筛选一变就回第一页，免得停在第 3 页换了条件看到一片空白 */
+let lastFilter = { keyword: query.keyword, debtSubType: query.debtSubType, contactId: query.contactId, includeVoided: query.includeVoided }
 watch(
   () => ({ ...query }),
   () => {
+    const snapshot = { keyword: query.keyword, debtSubType: query.debtSubType, contactId: query.contactId, includeVoided: query.includeVoided }
+    const filterChanged = Object.keys(snapshot).some((k) => snapshot[k] !== lastFilter[k])
+    lastFilter = snapshot
+    if (filterChanged && query.pageNum !== 1) {
+      // 拨回第一页会再触发一次这个 watch，这里就不重复查了
+      query.pageNum = 1
+      return
+    }
     if (timer) clearTimeout(timer)
     timer = setTimeout(loadList, 260)
   },

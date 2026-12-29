@@ -357,9 +357,20 @@ async function load() {
 
 /* 条件一改就查，不用每次都点查询按钮；分页改动同样走这里 */
 let timer = null
+/* 上一次的筛选值。筛选一变就回第一页：停在第 5 页换了条件，那一页可能整页空白，
+   看着像「没有数据」，其实是不在那一页 */
+let lastFilter = { keyword: query.keyword, direction: query.direction, contactId: query.contactId, includeVoided: query.includeVoided }
 watch(
   () => ({ ...query }),
   () => {
+    const snapshot = { keyword: query.keyword, direction: query.direction, contactId: query.contactId, includeVoided: query.includeVoided }
+    const filterChanged = Object.keys(snapshot).some((k) => snapshot[k] !== lastFilter[k])
+    lastFilter = snapshot
+    if (filterChanged && query.pageNum !== 1) {
+      // 拨回第一页会再触发一次这个 watch，这里就不重复查了
+      query.pageNum = 1
+      return
+    }
     if (timer) clearTimeout(timer)
     timer = setTimeout(load, 260)
   },
