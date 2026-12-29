@@ -77,8 +77,16 @@ public class RecordService {
         if (request.getVersion() == null) {
             throw new BizException("缺少版本号，请刷新页面后重试");
         }
-        // 编辑同样只许挂在正常对象上，和新增一个口径
-        requireUsableContact(request.getContactId());
+        // 沿用原对象时不受对象停用影响：这条记录本来就挂在它下面，改金额备注属于历史修正；
+        // 只有换成另一个对象才要求新对象是启用的
+        Contact target = request.getContactId() == null ? null : contactMapper.selectById(request.getContactId());
+        if (target == null) {
+            throw new BizException("往来对象不存在");
+        }
+        if (!Objects.equals(request.getContactId(), exist.getContactId())
+                && target.getStatus() != null && target.getStatus() == 0) {
+            throw new BizException("该往来对象已停用，请换一个对象或先恢复启用");
+        }
         // 人情与借还建好就定死：两种类型的字段口径完全不同，互转只会互相带脏数据
         String existKind = StringUtils.hasText(exist.getRecordKind()) ? exist.getRecordKind() : KIND_GIFT;
         if (StringUtils.hasText(request.getRecordKind()) && !existKind.equals(request.getRecordKind())) {
@@ -97,7 +105,7 @@ public class RecordService {
         opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(), describe(record));
     }
 
-    /** 记账只许挂到存在且未停用的对象上，新增和编辑共用 */
+    /** 新增记账只许挂到存在且未停用的对象上 */
     private void requireUsableContact(Long contactId) {
         Contact contact = contactId == null ? null : contactMapper.selectById(contactId);
         if (contact == null) {
@@ -249,6 +257,10 @@ public class RecordService {
             record.setAmount(amount);
         }
         String kind = StringUtils.hasText(record.getRecordKind()) ? record.getRecordKind() : KIND_GIFT;
+        // 只认人情/借还两种内部码：前端拼错或传别的值时不能静默记成人情
+        if (!KIND_GIFT.equals(kind) && !KIND_DEBT.equals(kind)) {
+            throw new BizException("记录类型只能是人情往来或借还");
+        }
         if (KIND_DEBT.equals(kind)) {
             if (!DEBT_SUB_TYPES.contains(record.getDebtSubType())) {
                 throw new BizException("请选择借还类型");
