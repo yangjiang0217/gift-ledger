@@ -4,7 +4,7 @@ import com.giftledger.common.Result;
 import com.giftledger.dto.ChangePasswordRequest;
 import com.giftledger.dto.ProfileUpdateRequest;
 import com.giftledger.dto.UserSaveRequest;
-import com.giftledger.entity.SysUser;
+import com.giftledger.dto.UserVO;
 import com.giftledger.service.SysUserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +21,9 @@ public class UserController {
     private final SysUserService sysUserService;
 
     @GetMapping
-    public Result<List<SysUser>> list() {
-        return Result.ok(sysUserService.list());
+    public Result<List<UserVO>> list() {
+        // 只返回界面要用的字段，密码哈希、密码版本号一律不外发
+        return Result.ok(sysUserService.list().stream().map(UserVO::of).toList());
     }
 
     @PostMapping
@@ -39,8 +40,8 @@ public class UserController {
 
     /** 自己改个人信息（姓名、头像），任何登录用户都能改自己的 */
     @PutMapping("/me/profile")
-    public Result<SysUser> updateProfile(@Valid @RequestBody ProfileUpdateRequest req) {
-        return Result.ok(sysUserService.updateProfile(req));
+    public Result<UserVO> updateProfile(@Valid @RequestBody ProfileUpdateRequest req) {
+        return Result.ok(UserVO.of(sysUserService.updateProfile(req)));
     }
 
     /** 自己改密码，需要原密码；改完旧 token 全部作废，返回一个换发的新 token 给当前会话用 */
