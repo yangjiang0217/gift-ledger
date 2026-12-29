@@ -10,6 +10,7 @@ import com.giftledger.dto.RecordSaveRequest;
 import com.giftledger.entity.GiftRecord;
 import com.giftledger.service.RecordImportService;
 import com.giftledger.service.RecordService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.*;
@@ -38,12 +39,12 @@ public class RecordController {
     }
 
     @PostMapping
-    public Result<Long> create(@RequestBody RecordSaveRequest request) {
+    public Result<Long> create(@Valid @RequestBody RecordSaveRequest request) {
         return Result.ok(recordService.create(request));
     }
 
     @PutMapping
-    public Result<Void> update(@RequestBody RecordSaveRequest request) {
+    public Result<Void> update(@Valid @RequestBody RecordSaveRequest request) {
         recordService.update(request);
         return Result.ok();
     }

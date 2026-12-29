@@ -22,18 +22,30 @@ request.interceptors.request.use((config) => {
   return config
 })
 
+// 进页时几个接口并发，撞上同一个错会各弹一次、叠成好几条一样的提示；同文案在短窗口内只弹一次
+const recentTips = new Map()
+function tipError(message) {
+  const text = message || '操作失败'
+  const now = Date.now()
+  for (const [key, at] of recentTips) {
+    if (now - at > 10000) recentTips.delete(key)
+  }
+  if (now - (recentTips.get(text) || 0) < 2000) return
+  recentTips.set(text, now)
+  ElMessage.error(text)
+}
+
 // 登录态失效：清掉本地凭证、回登录页，提示用后端的原话（密码已修改、账号已停用等）
-// 进页时几个接口可能同时撞上失效，这里做个时间窗，只弹一次提示
-let lastKickAt = 0
+let kickedToken = null
 function kickToLogin(message) {
+  const token = localStorage.getItem('token')
   localStorage.removeItem('token')
   localStorage.removeItem('user')
   router.replace('/login')
-  const now = Date.now()
-  if (now - lastKickAt > 1500) {
-    lastKickAt = now
-    ElMessage.error(message || '登录状态已失效，请重新登录')
-  }
+  // 同一枚失效 token 只提示一次：并发的好几个请求都会走到这里
+  if (token && token === kickedToken) return
+  kickedToken = token
+  tipError(message || '登录状态已失效，请重新登录')
 }
 
 request.interceptors.response.use(
@@ -60,7 +72,7 @@ request.interceptors.response.use(
       kickToLogin(res.message)
       return Promise.reject(new Error(res.message || '登录状态已失效'))
     }
-    ElMessage.error(res.message || '操作失败')
+    tipError(res.message || '操作失败')
     return Promise.reject(new Error(res.message || '操作失败'))
   },
   (error) => {
@@ -68,7 +80,7 @@ request.interceptors.response.use(
     if (status === 401) {
       kickToLogin(error.response?.data?.message)
     } else {
-      ElMessage.error(error.response?.data?.message || '网络异常，请稍后再试')
+      tipError(error.response?.data?.message || '网络异常，请稍后再试')
     }
     return Promise.reject(error)
   }

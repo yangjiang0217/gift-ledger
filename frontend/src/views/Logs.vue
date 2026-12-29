@@ -177,7 +177,7 @@ async function load() {
     list.value = data.records || []
     total.value = data.total || 0
   } catch (e) {
-    ElMessage.error(e.message || '日志读取失败')
+    // 请求层已经统一弹过原因了，这里再弹一条只会和它叠成两条
   } finally {
     loading.value = false
   }

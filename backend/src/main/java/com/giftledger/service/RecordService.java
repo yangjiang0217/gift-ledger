@@ -48,13 +48,7 @@ public class RecordService {
     public Long create(RecordSaveRequest request) {
         CurrentUser user = PermissionGuard.requireWritable();
         // 停用的对象不允许再记账，避免新数据挂到停用对象上
-        Contact contact = request.getContactId() == null ? null : contactMapper.selectById(request.getContactId());
-        if (contact == null) {
-            throw new BizException("往来对象不存在");
-        }
-        if (contact.getStatus() != null && contact.getStatus() == 0) {
-            throw new BizException("该往来对象已停用，请换一个对象或先恢复启用");
-        }
+        requireUsableContact(request.getContactId());
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
         record.setId(null);
@@ -79,6 +73,12 @@ public class RecordService {
         if (exist.getStatus() != null && exist.getStatus() == 0) {
             throw new BizException("这条记录已作废，恢复后才能修改");
         }
+        // 版本号必须带上：漏传就等于绕过乐观锁，两个人同时改会互相覆盖
+        if (request.getVersion() == null) {
+            throw new BizException("缺少版本号，请刷新页面后重试");
+        }
+        // 编辑同样只许挂在正常对象上，和新增一个口径
+        requireUsableContact(request.getContactId());
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
         normalizeKind(record);
@@ -88,6 +88,17 @@ public class RecordService {
             throw new BizException("记录已被他人修改，请刷新后重试");
         }
         opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(), describe(record));
+    }
+
+    /** 记账只许挂到存在且未停用的对象上，新增和编辑共用 */
+    private void requireUsableContact(Long contactId) {
+        Contact contact = contactId == null ? null : contactMapper.selectById(contactId);
+        if (contact == null) {
+            throw new BizException("往来对象不存在");
+        }
+        if (contact.getStatus() != null && contact.getStatus() == 0) {
+            throw new BizException("该往来对象已停用，请换一个对象或先恢复启用");
+        }
     }
 
     /**
