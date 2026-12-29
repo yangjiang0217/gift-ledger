@@ -118,7 +118,9 @@ public class RecordService {
             return;
         }
         exist.setStatus(status);
-        recordMapper.updateById(exist);
+        if (recordMapper.updateById(exist) == 0) {
+            throw new BizException("记录刚被其他人改过，请刷新后再试");
+        }
         opLogService.record(status == 0 ? OpLogService.RECORD_VOID : OpLogService.RECORD_RESTORE,
                 "RECORD", exist.getId(),
                 (status == 0 ? "作废往来：" : "恢复往来：") + describe(exist));

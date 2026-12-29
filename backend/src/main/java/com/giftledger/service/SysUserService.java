@@ -221,8 +221,14 @@ public class SysUserService {
                 throw new BizException("至少保留一个启用状态的管理员");
             }
         }
+        // 已经是这个状态就别再写库、也别再记一条日志
+        if (exist.getStatus() != null && exist.getStatus().equals(status)) {
+            return;
+        }
         exist.setStatus(status);
-        sysUserMapper.updateById(exist);
+        if (sysUserMapper.updateById(exist) == 0) {
+            throw new BizException("账号刚被其他人改过，请刷新后再试");
+        }
         opLogService.record(status == 0 ? OpLogService.USER_DISABLE : OpLogService.USER_ENABLE, "USER", exist.getId(),
                 (status == 0 ? "停用账号：" : "启用账号：") + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
     }

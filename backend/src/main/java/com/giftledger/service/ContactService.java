@@ -158,11 +158,14 @@ public class ContactService {
         if (exist == null) {
             throw new BizException("对象不存在");
         }
-        if (status == 0 && exist.getStatus() != null && exist.getStatus() == 0) {
+        // 已经是这个状态就别再写库、也别再记一条日志
+        if (exist.getStatus() != null && exist.getStatus().equals(status)) {
             return;
         }
         exist.setStatus(status);
-        contactMapper.updateById(exist);
+        if (contactMapper.updateById(exist) == 0) {
+            throw new BizException("对象刚被其他人改过，请刷新后再试");
+        }
         opLogService.record(status == 0 ? OpLogService.CONTACT_DISABLE : OpLogService.CONTACT_ENABLE,
                 "CONTACT", exist.getId(),
                 (status == 0 ? "停用对象：" : "启用对象：") + describe(exist));

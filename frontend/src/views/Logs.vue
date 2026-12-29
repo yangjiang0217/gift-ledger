@@ -109,6 +109,7 @@ const ACTION_LABELS = [
   { value: 'RECORD_RESTORE', label: '恢复往来' },
   { value: 'RECORD_DELETE', label: '删除往来（旧）' },
   { value: 'RECORD_EXPORT', label: '导出往来' },
+  { value: 'RECORD_IMPORT', label: '导入往来' },
   { value: 'CONTACT_CREATE', label: '新增对象' },
   { value: 'CONTACT_UPDATE', label: '修改对象' },
   { value: 'CONTACT_DISABLE', label: '停用对象' },

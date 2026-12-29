@@ -1,6 +1,8 @@
 package com.giftledger.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -9,6 +11,8 @@ import java.time.LocalDateTime;
 
 /**
  * 系统用户表
+ *
+ * 头像标了 updateStrategy = ALWAYS：默认策略下置空不写库，用户选过头像就再也换不回姓名首字。
  */
 @Data
 @TableName("sys_user")
@@ -33,6 +37,7 @@ public class SysUser {
     private Integer status;
 
     /** 头像：预置头像标识（如 g1）或自定义图片的 dataURL，空表示用姓名首字 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String avatar;
 
     /** 密码版本号：改密码或被管理员重置时 +1，旧 token 里的版本号一对不上就失效 */
