@@ -71,12 +71,13 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login } from '../api/auth'
 import { DEMO_MODE } from '../mock/demoAdapter'
 
 const router = useRouter()
+const route = useRoute()
 const form = reactive({ username: '', password: '' })
 const loading = ref(false)
 const isDemo = DEMO_MODE
@@ -102,7 +103,10 @@ async function onLogin() {
     const data = await login(form)
     localStorage.setItem('token', data.token)
     localStorage.setItem('user', JSON.stringify(data))
-    router.push('/')
+    /* 登录前想去哪就回哪；只认站内以单个斜杠开头的路径，防止被拼上外部地址 */
+    const back = route.query.redirect
+    const safe = typeof back === 'string' && back.startsWith('/') && !back.startsWith('//') ? back : '/'
+    router.push(safe)
   } catch (e) {
     // 登录失败要在原地给人看原因（账号或密码错误、账号已停用），不能静默丢掉
     ElMessage.error(e?.message || '登录失败，请稍后再试')

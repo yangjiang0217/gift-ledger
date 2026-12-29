@@ -33,7 +33,10 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('token')
-  if (to.path !== '/login' && !token) return '/login'
+  if (to.path !== '/login' && !token) {
+    // 把原目标带上，登录后回到这一页：从对象页点进往来、收藏或分享出去的链接都不会丢
+    return to.fullPath === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } }
+  }
   if (to.path === '/login' && token) return '/'
   // 操作日志与用户管理只有管理员能进，非管理员直接敲地址栏也回主页
   if (to.path === '/logs' || to.path === '/users') {

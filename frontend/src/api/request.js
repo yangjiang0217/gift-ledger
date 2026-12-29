@@ -39,9 +39,12 @@ function tipError(message) {
 let kickedToken = null
 function kickToLogin(message) {
   const token = localStorage.getItem('token')
+  const current = router.currentRoute.value
   localStorage.removeItem('token')
   localStorage.removeItem('user')
-  router.replace('/login')
+  // 带上当前页，重新登录后回到刚才看的地方，不用自己再点一遍
+  const back = current && current.path !== '/login' ? current.fullPath : null
+  router.replace(back ? { path: '/login', query: { redirect: back } } : '/login')
   // 同一枚失效 token 只提示一次：并发的好几个请求都会走到这里
   if (token && token === kickedToken) return
   kickedToken = token
