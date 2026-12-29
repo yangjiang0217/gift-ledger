@@ -138,7 +138,7 @@
       </div>
 
       <div class="panel">
-        <h3 class="block-title">
+        <h3 class="block-title stack">
           查一位对象的往来
           <span class="hint">对象可能成百上千，按需查不铺开</span>
         </h3>
@@ -568,6 +568,13 @@ onBeforeUnmount(() => {
 
 .donut-card .block-title {
   margin-bottom: 4px;
+}
+
+/* 这块面板只有半幅宽，标题和说明并排会被挤成两行、说明还被硬折；改成上下排 */
+.block-title.stack {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .donut-wrap {

@@ -204,7 +204,7 @@ async function onResetPassword(row) {
     return
   }
   await ElMessageBox.confirm(
-    `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废。`,
+    `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废；这个账号正在登录的设备也会被踢下线。`,
     '重置密码',
     { type: 'warning', confirmButtonText: '确定重置', cancelButtonText: '取消' }
   )

@@ -53,6 +53,10 @@ request.interceptors.response.use(
     }
     // 后端把业务错误包在 HTTP 200 里，登录态失效也走这条路，必须在这里一并处理
     if (res.code === 401) {
+      // 登录接口返回的 401 是「账号或密码不对」，不是登录态失效；照踢人那一套处理会把提示吞掉，交给登录页自己提示
+      if (String(response.config?.url || '').includes('/auth/login')) {
+        return Promise.reject(new Error(res.message || '账号或密码错误'))
+      }
       kickToLogin(res.message)
       return Promise.reject(new Error(res.message || '登录状态已失效'))
     }

@@ -466,6 +466,43 @@ body {
   filter: brightness(1.05);
 }
 
+/* 全局提示条：Element 默认浅红配浅粉，字和底太接近，一眼扫不着；把文字压深、边框描清、加一层投影 */
+.el-message {
+  border-width: 1px;
+  box-shadow: 0 12px 28px -18px rgba(31, 27, 63, 0.5);
+}
+
+.el-message .el-message__content {
+  font-weight: 600;
+}
+
+.el-message--error {
+  background: #fff1f0;
+  border-color: #ffc4c0;
+}
+
+.el-message--error .el-message__content {
+  color: #c92a2a;
+}
+
+.el-message--warning {
+  background: #fff8ec;
+  border-color: #ffdca8;
+}
+
+.el-message--warning .el-message__content {
+  color: #a35c00;
+}
+
+.el-message--success {
+  background: #eefaf3;
+  border-color: #b7e6cd;
+}
+
+.el-message--success .el-message__content {
+  color: #10724f;
+}
+
 /* 输入框聚焦时给一点内发光：单线加柔光，不再叠第二圈框 */
 .el-input__wrapper.is-focus,
 .el-select__wrapper.is-focused,

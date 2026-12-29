@@ -4,7 +4,7 @@
       <div class="page-head">
       <div>
         <h2 class="page-title">操作日志</h2>
-        <p class="page-sub">谁在什么时候做了什么、成没成功，都留在这里，只有管理员能看</p>
+        <p class="page-sub">谁在什么时候做了什么、成没成功，都留在这里，只有管理员能看<span v-if="total" class="cnt"> · 共 {{ total }} 条</span></p>
       </div>
         <el-button class="refresh-btn" :loading="loading" @click="load">刷新</el-button>
       </div>
@@ -15,7 +15,7 @@
       </el-select>
       <el-input
         v-model="query.keyword"
-        :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情或 IP'"
+        :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情'"
         clearable
         class="f-key"
         @keyup.enter="reload"
@@ -201,6 +201,12 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
   gap: 10px;
   padding: 12px 14px;
   margin-bottom: 14px;
+}
+
+/* 总数跟在说明后面，别和说明的文字混成一片 */
+.page-sub .cnt {
+  color: var(--ink-2);
+  font-weight: 600;
 }
 
 .f-action {
@@ -396,6 +402,22 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
   .log-panel::-webkit-scrollbar {
     width: 10px;
     height: 10px;
+  }
+
+  /* 四个控件并成一行：搜索框和日期按比例分掉剩余宽度，别让「查询」孤零零掉到第二行 */
+  .f-key {
+    flex: 1 1 160px;
+    min-width: 140px;
+  }
+
+  .f-date {
+    flex: 1 1 230px;
+    width: auto;
+    min-width: 210px;
+  }
+
+  .filters > .el-button {
+    flex: none;
   }
 
   .log-panel::-webkit-scrollbar-track {

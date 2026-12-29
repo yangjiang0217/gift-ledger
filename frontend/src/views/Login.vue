@@ -104,7 +104,8 @@ async function onLogin() {
     localStorage.setItem('user', JSON.stringify(data))
     router.push('/')
   } catch (e) {
-    // 错误提示已在拦截器处理
+    // 登录失败要在原地给人看原因（账号或密码错误、账号已停用），不能静默丢掉
+    ElMessage.error(e?.message || '登录失败，请稍后再试')
   } finally {
     loading.value = false
   }

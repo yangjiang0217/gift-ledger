@@ -18,7 +18,7 @@
         <el-input v-model="form.confirm" type="password" show-password placeholder="和新密码保持一致" @keyup.enter="save" />
       </el-form-item>
     </el-form>
-    <p class="pwd-note">改完不用重新登录，下次登录请用新密码。</p>
+    <p class="pwd-note">改完这一处不用重登，别的设备上已登录的会被踢下线；下次登录请用新密码。</p>
     <template #footer>
       <el-button @click="close(false)">取消</el-button>
       <el-button type="primary" :loading="saving" @click="save">保存</el-button>
