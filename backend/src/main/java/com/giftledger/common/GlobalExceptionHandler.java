@@ -87,7 +87,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Result<Void> handleNotReadable(HttpMessageNotReadableException e) {
-        log.warn("请求体解析失败：{}", e.getMessage());
+        String detail = String.valueOf(e.getMessage());
+        log.warn("请求体解析失败：{}", detail);
+        // 请求体里的日期不是 YYYY-MM-DD（或这天根本不存在）时，说清是日期问题而不是「格式不正确」
+        if (detail.contains("java.time.LocalDate")) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), "日期格式不正确，请用 YYYY-MM-DD");
+        }
         return Result.error(HttpStatus.BAD_REQUEST.value(), "提交内容格式不正确");
     }
 
