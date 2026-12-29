@@ -403,9 +403,12 @@ async function loadList() {
   }
 }
 
-/* 只有真改了账（新增/编辑/作废/恢复、别的页面改完）才连汇总一起刷 */
+/* 只有真改了账（新增/编辑/作废/恢复、别的页面改完）才连汇总一起刷。
+   汇总与筛选无关，必刷；流水在页码变了时交给 query 的 deep watch，避免同一份流水查两次 */
 function refresh() {
-  return Promise.all([loadSummary(), loadList()])
+  loadSummary()
+  if (query.pageNum === 1) loadList()
+  else query.pageNum = 1
 }
 
 let timer = null
@@ -452,7 +455,6 @@ function openEdit(row) {
 
 /* 本页改动：刷自己，再把「账变了」告诉别的页面（带上出处，免得自己再接一遍自己的通知） */
 function onSaved() {
-  query.pageNum = 1
   refresh()
   window.dispatchEvent(new CustomEvent('gift:records-changed', { detail: { from: 'debts' } }))
 }
@@ -460,7 +462,6 @@ function onSaved() {
 /* 别的页面改了账：只刷新自己，不再回发事件 */
 function onExternalChange(e) {
   if (e && e.detail && e.detail.from === 'debts') return
-  query.pageNum = 1
   refresh()
 }
 

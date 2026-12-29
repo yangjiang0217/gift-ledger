@@ -206,10 +206,10 @@ watch(pageNum, () => {
   load()
 })
 
-/* 切换“显示已停用”时回到第一页重查 */
+/* 切换“显示已停用”时回到第一页重查：页码变了就交给上面的 watch，别再叠一次请求 */
 function reload() {
-  pageNum.value = 1
-  load()
+  if (pageNum.value === 1) load()
+  else pageNum.value = 1
 }
 
 const router = useRouter()

@@ -391,10 +391,15 @@ function openEdit(row) {
   dialogVisible.value = true
 }
 
-/* 保存成功后统一刷列表；从别处记的一笔也走这里（见 onMounted 的事件监听） */
+/* 保存成功后统一刷列表；从别处记的一笔也走这里（见 onMounted 的事件监听）
+   页码变了就交给 query 的 deep watch 带一次查询，别再自己查一遍，免得同一份列表请求两次 */
+function reloadFromFirstPage() {
+  if (query.pageNum === 1) load()
+  else query.pageNum = 1
+}
+
 function onSaved() {
-  query.pageNum = 1
-  load()
+  reloadFromFirstPage()
 }
 
 /* 作废的行整行弱化，一眼能看出是废掉的账 */
@@ -439,8 +444,7 @@ async function onExport() {
 
 /* 导完一批：回到第一页看新数据；对象和记录都可能变了，顺手通知别处刷新 */
 function onImported() {
-  query.pageNum = 1
-  load()
+  reloadFromFirstPage()
   window.dispatchEvent(new Event('gift:records-changed'))
 }
 
