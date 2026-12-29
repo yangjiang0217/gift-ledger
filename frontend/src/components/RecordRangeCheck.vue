@@ -139,8 +139,8 @@ onUnmounted(() => {
 const net = computed(() => Number(data.inSum || 0) - Number(data.outSum || 0))
 const netTone = computed(() => (net.value < 0 ? 'out' : net.value > 0 ? 'in' : ''))
 
-/* 负数写成 -¥310.00 而不是 ¥-310.00 */
-const netText = computed(() => `${net.value < 0 ? '-' : ''}¥${money(Math.abs(net.value))}`)
+/* 负数写成 −¥310.00 而不是 ¥−310.00；减号与统计页、借还页保持一致 */
+const netText = computed(() => `${net.value < 0 ? '−' : ''}¥${money(Math.abs(net.value))}`)
 
 function money(v) {
   return Number(v || 0).toFixed(2)
