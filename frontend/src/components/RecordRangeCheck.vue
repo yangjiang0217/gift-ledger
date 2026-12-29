@@ -199,6 +199,10 @@ watch(
 
 async function load() {
   loading.value = true
+  // 记下这次填的序号，跟后端裁完的结果比一比，填反或越界时说一声
+  const askedFrom = startNo.value
+  const askedTo = endNo.value
+  const inPaging = paging
   try {
     const res = await recordRange({
       keyword: props.filter.keyword || '',
@@ -214,6 +218,13 @@ async function load() {
     if (data.totalNo) {
       startNo.value = data.startNo
       endNo.value = data.endNo
+      // 裁过了就说一声：否则填「21 到 10」只看到 1 笔，容易当成这一段真的只有 1 笔
+      if (!inPaging && (askedFrom !== data.startNo || askedTo !== data.endNo)) {
+        const tip = askedFrom > askedTo
+          ? `起止填反了，按第 ${data.startNo}–${data.endNo} 条核对`
+          : `序号超出范围，按第 ${data.startNo}–${data.endNo} 条核对`
+        ElMessage.info(tip)
+      }
     }
   } finally {
     loading.value = false

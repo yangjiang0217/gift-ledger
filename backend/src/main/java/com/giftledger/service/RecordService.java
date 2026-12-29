@@ -207,6 +207,10 @@ public class RecordService {
 
     /** 人情要方向、借还不要方向；两类字段各自清空，免得脏数据混进统计 */
     private void normalizeKind(GiftRecord record) {
+        // 金额只能是非负数：收还是送已经由方向表达，负数会把小计、净额和余额算歪（导入 Excel 里手写负数也在这里拦）
+        if (record.getAmount() != null && record.getAmount().signum() < 0) {
+            throw new BizException("金额不能是负数");
+        }
         String kind = StringUtils.hasText(record.getRecordKind()) ? record.getRecordKind() : KIND_GIFT;
         if (KIND_DEBT.equals(kind)) {
             if (!DEBT_SUB_TYPES.contains(record.getDebtSubType())) {

@@ -441,6 +441,9 @@ public class RecordImportService {
             throw new BizException("金额不是有效数字：" + raw);
         }
         BigDecimal amount = new BigDecimal(value);
+        if (amount.signum() < 0) {
+            throw new BizException("金额不能是负数：" + raw);
+        }
         if (amount.precision() > 12) {
             throw new BizException("金额超出范围：" + raw);
         }
