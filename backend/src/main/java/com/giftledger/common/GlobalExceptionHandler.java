@@ -1,6 +1,7 @@
 package com.giftledger.common;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -98,6 +99,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public Result<Void> handleNotFound(NoResourceFoundException e) {
         return Result.error(HttpStatus.NOT_FOUND.value(), "接口不存在");
+    }
+
+    /**
+     * 唯一键冲突：两个请求同时提交同一份内容（连点两下保存、网络重试、两个人同时建档）时，
+     * 业务层的查重都查不到对方，最后由数据库唯一键拦下来；这里说清是「重复」而不是「系统繁忙」
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<Void> handleDuplicateKey(DuplicateKeyException e) {
+        String message = String.valueOf(e.getMessage());
+        log.warn("唯一键冲突：{}", message);
+        if (message.contains("uk_contact_name_address")) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), "同名同地址的对象已存在，看看对象页是不是已经建好了");
+        }
+        if (message.contains("username")) {
+            return Result.error(HttpStatus.BAD_REQUEST.value(), "这个账号名已经有人用了，换一个；也可能刚才已经建好了");
+        }
+        return Result.error(HttpStatus.BAD_REQUEST.value(), "这条内容已经存在，可能是刚才重复提交了一次，刷新看看");
     }
 
     @ExceptionHandler(Exception.class)
