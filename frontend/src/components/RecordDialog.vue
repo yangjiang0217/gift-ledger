@@ -20,6 +20,10 @@
         <button type="button" :class="{ on: isGift }" @click="switchKind('gift')">人情往来</button>
         <button type="button" :class="{ on: !isGift }" @click="switchKind('debt')">借还</button>
       </div>
+      <div v-else class="kind-lock">
+        类型：<b>{{ isGift ? '人情往来' : '借还' }}</b>
+        <span>记错了请作废这一笔再重新记</span>
+      </div>
 
       <el-form-item label="往来对象">
         <div class="pick-row">
@@ -550,6 +554,30 @@ async function onSave() {
   background: #fff;
   color: var(--brand);
   box-shadow: 0 4px 12px -6px rgba(108, 92, 231, 0.45);
+}
+
+/* 编辑时类型已定死，只读展示，并说明记错的处理方式 */
+.kind-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin: 0 0 14px;
+  background: var(--brand-soft);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.kind-lock b {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.kind-lock span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
 }
 
 /* 借还四类：做成四张卡，副标题写清楚钱往哪边走 */

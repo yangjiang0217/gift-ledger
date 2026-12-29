@@ -79,8 +79,15 @@ public class RecordService {
         }
         // 编辑同样只许挂在正常对象上，和新增一个口径
         requireUsableContact(request.getContactId());
+        // 人情与借还建好就定死：两种类型的字段口径完全不同，互转只会互相带脏数据
+        String existKind = StringUtils.hasText(exist.getRecordKind()) ? exist.getRecordKind() : KIND_GIFT;
+        if (StringUtils.hasText(request.getRecordKind()) && !existKind.equals(request.getRecordKind())) {
+            throw new BizException("记录类型不能改，这一笔是"
+                    + (KIND_DEBT.equals(existKind) ? "借还" : "人情") + "；记错了请作废这一笔再重新记");
+        }
         GiftRecord record = new GiftRecord();
         BeanUtils.copyProperties(request, record);
+        record.setRecordKind(existKind);
         normalizeKind(record);
         // 乐观锁由 MyBatis-Plus 按 version 校验
         int rows = recordMapper.updateById(record);
