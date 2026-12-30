@@ -1,10 +1,13 @@
 package com.giftledger.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 @Data
 public class LoginResponse {
 
+    /** 只有登录接口会填；查个人资料时不返回这个字段，免得前端把它补进本地那份用户信息里留个 null */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private String token;
     private Long userId;
     private String username;

@@ -101,8 +101,10 @@ async function onLogin() {
   loading.value = true
   try {
     const data = await login(form)
-    localStorage.setItem('token', data.token)
-    localStorage.setItem('user', JSON.stringify(data))
+    // token 只放它自己的那一格，别跟着 user 再存一份；后面个人资料刷新覆盖 user 时也不会把这个字段留成 null
+    const { token, ...profile } = data
+    localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(profile))
     /* 登录前想去哪就回哪；只认站内以单个斜杠开头的路径，防止被拼上外部地址 */
     const back = route.query.redirect
     const safe = typeof back === 'string' && back.startsWith('/') && !back.startsWith('//') ? back : '/'
