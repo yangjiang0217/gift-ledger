@@ -17,10 +17,41 @@ if (DEMO_MODE) {
 request.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) {
+    // 本地先看一眼 exp：已经过期的 token 不用再发出去，省得每个请求各弹一次 401
+    const exp = tokenExp(token)
+    if (exp && exp * 1000 <= Date.now() && !String(config.url || '').includes('/auth/login')) {
+      kickToLogin('登录已过期，请重新登录')
+      return Promise.reject(new Error('登录已过期，请重新登录'))
+    }
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+// 解析 JWT 里的 exp（秒）；演示模式那种假 token 解析不出来，返回 0 表示不参与判断
+function tokenExp(token) {
+  if (!token || token.split('.').length !== 3) return 0
+  try {
+    let b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    while (b64.length % 4) b64 += '='
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    return Number(JSON.parse(new TextDecoder().decode(bytes)).exp) || 0
+  } catch (e) {
+    return 0
+  }
+}
+
+// 临期兜底提醒：切后台太久、保活没跑起来时，回来后给一次“快过期了”，别等点按钮才被踢
+let expiringTipToken = null
+function warnIfExpiring(token) {
+  const exp = tokenExp(token)
+  if (!exp) return
+  const left = exp * 1000 - Date.now()
+  if (left > 0 && left <= 60000 && token !== expiringTipToken) {
+    expiringTipToken = token
+    ElMessage.warning('登录状态即将过期，请先保存当前操作')
+  }
+}
 
 // 进页时几个接口并发，撞上同一个错会各弹一次、叠成好几条一样的提示；同文案在短窗口内只弹一次
 const recentTips = new Map()
@@ -57,6 +88,8 @@ request.interceptors.response.use(
     const renewed = response.headers?.['x-refresh-token']
     if (renewed) {
       localStorage.setItem('token', renewed)
+    } else {
+      warnIfExpiring(localStorage.getItem('token'))
     }
     // 备份/导出等二进制流直接返回
     if (response.data instanceof Blob) {
@@ -75,14 +108,15 @@ request.interceptors.response.use(
       kickToLogin(res.message)
       return Promise.reject(new Error(res.message || '登录状态已失效'))
     }
-    tipError(res.message || '操作失败')
+    // 静默请求（如保活）只在 401 时走踢人，其余错误不打扰用户
+    if (!response.config?.silent) tipError(res.message || '操作失败')
     return Promise.reject(new Error(res.message || '操作失败'))
   },
   (error) => {
     const status = error.response?.status
     if (status === 401) {
       kickToLogin(error.response?.data?.message)
-    } else {
+    } else if (!error.config?.silent) {
       tipError(error.response?.data?.message || '网络异常，请稍后再试')
     }
     return Promise.reject(error)

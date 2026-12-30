@@ -22,6 +22,9 @@ public class JwtInterceptor implements HandlerInterceptor {
     /** 续期后的新 token 放在这个响应头里，前端拿到就替换本地存的 */
     public static final String RENEW_HEADER = "X-Refresh-Token";
 
+    /** 保活接口：只顺延 10 分钟短窗口，不算一次业务操作，不延长长窗口 */
+    public static final String KEEPALIVE_PATH = "/api/auth/keepalive";
+
     private final JwtUtil jwtUtil;
     private final SysUserMapper sysUserMapper;
 
@@ -51,9 +54,25 @@ public class JwtInterceptor implements HandlerInterceptor {
                 throw new BizException(401, "密码已修改，请重新登录");
             }
             // 滑动续期：快到期了就换一个新的，放在响应头里让前端替换
-            if (jwtUtil.shouldRenew(claims)) {
+            //
+            // 两层窗口：
+            // 1. 短窗口 expireAt（10 分钟）——有请求（含保活）就顺延；
+            // 2. 长窗口 au（4 小时）——只有真实业务操作才往后推，保活沿用旧值。
+            // 所以“页面开着不操作”能撑住 10 分钟这一层，但最多 4 小时必须重新登录。
+            if (jwtUtil.isActiveWindowExpired(claims)) {
+                throw new BizException(401, "长时间未操作，请重新登录");
+            }
+            boolean keepAlive = KEEPALIVE_PATH.equals(request.getRequestURI());
+            // 保活沿用旧的长窗口；业务请求把长窗口推到 now + 4 小时
+            long activeUntil = keepAlive
+                    ? jwtUtil.activeUntil(claims)
+                    : System.currentTimeMillis() + jwtUtil.activeWindowMs();
+            // 业务请求每次都要换发：只按短窗口阈值换的话，长窗口的顺延会落不了地
+            //（剩余 6 分钟时做了业务操作却不换发，2 分钟后长窗口到点照样被踢）
+            if (!keepAlive || jwtUtil.shouldRenew(claims)) {
                 response.setHeader(RENEW_HEADER,
-                        jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(), curVersion));
+                        jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(),
+                                curVersion, activeUntil));
             }
             // 用户名和角色一律取库里的当前值：管理员改过角色，这个人手上的 token 还带着旧角色，
             // 光靠 token 里的 claim 判断会让降权一直不生效（滑动续期还会不断续发旧角色）

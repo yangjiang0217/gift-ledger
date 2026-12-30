@@ -20,9 +20,12 @@ mybatis-plus:
 
 jwt:
   secret: ${JWT_SECRET:gift-ledger-dev-secret-key-please-change-in-production-0123456789}
-  # 有效期 10 分钟；剩余不足 5 分钟时有请求就换发新 token（滑动续期）
+  # 短窗口 10 分钟：有请求（含前端保活）就顺延，页面开着就不会中途掉线
   expiration-ms: ${JWT_EXPIRATION_MS:600000}
+  # 剩余不足 5 分钟时换发新 token
   renew-threshold-ms: ${JWT_RENEW_THRESHOLD_MS:300000}
+  # 长窗口 4 小时：只有真实业务操作才顺延，保活接口不算；到点必须重新登录
+  active-window-ms: ${JWT_ACTIVE_WINDOW_MS:14400000}
 
 logging:
   level:

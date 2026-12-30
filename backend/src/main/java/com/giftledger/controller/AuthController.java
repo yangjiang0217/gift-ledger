@@ -24,4 +24,13 @@ public class AuthController {
     public Result<LoginResponse> me() {
         return Result.ok(authService.profile());
     }
+
+    /**
+     * 保活：页面开着但人没操作时，由前端定时调用，只顺延 10 分钟的短窗口。
+     * 长窗口（4 小时）只有真实业务操作才会顺延，所以这个接口不能拿来无限续命。
+     */
+    @GetMapping("/keepalive")
+    public Result<Void> keepalive() {
+        return Result.ok();
+    }
 }

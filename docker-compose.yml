@@ -33,6 +33,10 @@ services:
       MYSQL_DATABASE: gift_ledger
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      # 会话两层窗口（毫秒）：短窗口 10 分钟（保活可顺延）、长窗口 4 小时（只认业务操作）
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-600000}
+      JWT_RENEW_THRESHOLD_MS: ${JWT_RENEW_THRESHOLD_MS:-300000}
+      JWT_ACTIVE_WINDOW_MS: ${JWT_ACTIVE_WINDOW_MS:-14400000}
       # 备份打包时读取配置与证书的根目录（只读挂载，见下方 volumes）
       BACKUP_SRC_DIR: /backup-src
       TZ: Asia/Shanghai

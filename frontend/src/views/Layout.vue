@@ -152,7 +152,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBackup } from '../composables/useBackup'
-import { getCurrentUser } from '../api/auth'
+import { getCurrentUser, keepAlive } from '../api/auth'
 import RecordDialog from '../components/RecordDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 
@@ -190,7 +190,43 @@ onMounted(() => {
   mq.addEventListener('change', onChange)
   window.addEventListener('gift:profile-changed', syncUser)
   refreshProfile()
+  startHeartbeat()
 })
+
+/* 保活：页面可见时每 3 分钟顺延一次 10 分钟的短窗口，对账那种长时间不动鼠标的活也不会中途掉线。
+   标签页在后台就停掉，切回前台立刻补一次；短窗口已经过期会被统一拦截引导重登，不会等你填完一屏才踢。
+   注意：保活只顺延短窗口，4 小时长窗口仍只认真实业务操作。 */
+const HEARTBEAT_MS = 3 * 60 * 1000
+let heartbeatTimer = null
+
+async function heartbeat() {
+  if (!localStorage.getItem('token')) return
+  try {
+    await keepAlive()
+  } catch (e) {
+    // 401 由 request 拦截器统一踢回登录页；网络抖动不打扰用户
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') heartbeat()
+}
+
+function startHeartbeat() {
+  stopHeartbeat()
+  heartbeatTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') heartbeat()
+  }, HEARTBEAT_MS)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+}
+
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer)
+    heartbeatTimer = null
+  }
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+}
 
 /* 每次进入应用都向服务端要一次最新资料：
    头像/姓名改了立刻可见，账号被停用也会在下次进入时被拦下 */
@@ -210,6 +246,7 @@ async function refreshProfile() {
 onUnmounted(() => {
   mq.removeEventListener('change', onChange)
   window.removeEventListener('gift:profile-changed', syncUser)
+  stopHeartbeat()
 })
 
 /* 手机外壳下锁住页面本身，滚动只发生在内容区 */

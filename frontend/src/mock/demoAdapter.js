@@ -861,6 +861,11 @@ function handle(config) {
     if (me.status === 0) return fail(403, '账号已停用，请联系管理员')
     return ok({ userId: me.id, username: me.username, realName: me.realName, role: me.role, avatar: me.avatar || '' })
   }
+  // 保活：演示实例没有服务端会话，直接应答，不弹多余提示
+  if (url === '/auth/keepalive' && method === 'get') {
+    if (!user) return fail(401, '未登录或登录已过期')
+    return ok(null)
+  }
 
   // 记录
   if (url === '/records/range' && method === 'get') return ok(rangeCheck(db, params))
