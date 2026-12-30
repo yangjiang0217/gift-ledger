@@ -137,11 +137,12 @@ public class ContactService {
         }
     }
 
-    /** 日志详情：姓名（地址） */
+    /** 日志详情：对象编号 + 姓名（地址），姓名会改，编号一直都在 */
     private String describe(Contact c) {        if (c == null) {
             return "对象未知";
         }
-        return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+        String who = StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+        return c.getId() == null ? who : "对象#" + c.getId() + " " + who;
     }
 
     /**

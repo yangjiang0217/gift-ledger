@@ -298,14 +298,8 @@ public class RecordService {
     /** 日志详情要能一眼看出是哪一笔：对象（地址）+ 方向·事由 + 金额或物品 */
     private String describe(GiftRecord r) {
         StringBuilder sb = new StringBuilder();
-        String who = null;
-        if (r.getContactId() != null) {
-            Contact c = contactMapper.selectById(r.getContactId());
-            if (c != null) {
-                who = StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
-            }
-        }
-        sb.append(who == null ? "对象未知" : who);
+        // 对象名会改，日志靠对象编号才能一直对得上
+        sb.append(contactLabel(r.getContactId()));
         if (KIND_DEBT.equals(r.getRecordKind())) {
             sb.append(" ").append(debtLabel(r.getDebtSubType()));
         }
@@ -370,16 +364,17 @@ public class RecordService {
         return head + "：" + String.join("；", changes);
     }
 
-    /** 日志里写对象：姓名（地址），地址为空就只写姓名 */
+    /** 日志里写对象：以不变的对象编号为准，后面带上姓名与地址，日期改了名字也对得上 */
     private String contactLabel(Long contactId) {
         if (contactId == null) {
             return "未指定";
         }
         Contact c = contactMapper.selectById(contactId);
         if (c == null) {
-            return "对象#" + contactId;
+            return "对象#" + contactId + "（已不存在）";
         }
-        return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+        String who = StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+        return "对象#" + contactId + " " + who;
     }
 
     /** 日志里的字段值：空值统一写（空），别留一个看不出是空还是没写的破折号 */
