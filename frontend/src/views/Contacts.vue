@@ -337,6 +337,10 @@ onUnmounted(() => {
   grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 14px;
   min-height: 80px;
+  /* 卡片数量少（例如只有两张）时，网格容器仍是整屏高：
+     默认的 align-content 会把这点剩余高度全分给那一行，卡片被拉成通顶。
+     钉住顶部后，行高只由卡片内容和 min-height 决定 */
+  align-content: start;
 }
 
 .empty-wrap {
@@ -344,6 +348,12 @@ onUnmounted(() => {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+}
+
+/* 一条都没有时网格里只有这块空状态：保持原来的铺满整屏观感，
+   不受上面 align-content: start 的影响（有卡片时才会走到 start） */
+.grid:has(.empty-wrap) {
+  align-content: stretch;
 }
 
 .person-card.can-open {
