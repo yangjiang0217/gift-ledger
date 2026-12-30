@@ -83,6 +83,7 @@ import { listLogs } from '../api/log'
 import ListPager from '../components/ListPager.vue'
 
 const loading = ref(false)
+let loadSeq = 0
 const list = ref([])
 const total = ref(0)
 const dateRange = ref([])
@@ -172,6 +173,8 @@ function timeText(text) {
 }
 
 async function load() {
+  /* 连点查询或快速改条件时会并发请求，晚发先回会让列表显示上一组条件的结果 */
+  const seq = ++loadSeq
   loading.value = true
   try {
     const params = { ...query }
@@ -180,12 +183,13 @@ async function load() {
       params.endDate = dateRange.value[1]
     }
     const data = await listLogs(params)
+    if (seq !== loadSeq) return
     list.value = data.records || []
     total.value = data.total || 0
   } catch (e) {
     // 请求层已经统一弹过原因了，这里再弹一条只会和它叠成两条
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 

@@ -150,12 +150,17 @@ const saving = ref(false)
 const form = reactive({ id: null, name: '', address: '', remark: '' })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+/* 列表请求序号：只认最后一次发出去的结果，早先的回包一律丢弃 */
+let loadSeq = 0
 
 function fmt(v) {
   return Number(v || 0).toFixed(2)
 }
 
 async function load() {
+  /* 快速连打关键字时会发出多个请求，晚发的先回、先发的后回就会把列表刷成上一次的结果；
+     这里给每次请求编号，回来时对不上号就丢弃 */
+  const seq = ++loadSeq
   loading.value = true
   try {
     const data = await pageContacts({
@@ -164,11 +169,12 @@ async function load() {
       keyword: keyword.value || undefined,
       includeDisabled: showDisabled.value ? 'true' : 'false'
     })
+    if (seq !== loadSeq) return
     list.value = data.records || []
     total.value = data.total || 0
     loadStats()
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 

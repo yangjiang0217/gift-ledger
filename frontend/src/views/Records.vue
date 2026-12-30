@@ -319,6 +319,8 @@ const filterHint = computed(() => {
 const contactLoading = ref(false)
 const contactKeyword = ref('')
 let contactTimer = null
+/* 列表请求序号：只认最后一次发出去的结果 */
+let loadSeq = 0
 
 /* 对象上千个时不能一次拉全量，输入关键字（姓名或地址）再远程检索 */
 async function searchContacts(kw) {
@@ -345,13 +347,17 @@ function onContactDropdown(open) {
 }
 
 async function load() {
+  /* 筛选改得快时会有多个请求在飞，晚发先回会把列表刷回上一次的筛选结果；
+     给每次请求编号，回包对不上就丢弃 */
+  const seq = ++loadSeq
   loading.value = true
   try {
     const data = await pageRecords({ ...query })
+    if (seq !== loadSeq) return
     list.value = data.records
     total.value = data.total
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 

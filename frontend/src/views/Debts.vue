@@ -288,6 +288,10 @@ const emptyText = computed(() => {
     : '还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸'
 })
 
+/* 流水与汇总各一个请求序号：晚发先回的回包直接丢掉，免得列表显示上一次的筛选结果 */
+let listSeq = 0
+let summarySeq = 0
+
 const whoScrollRef = ref(null)
 const whoAtEnd = ref(false)
 const whoAtStart = ref(true)
@@ -398,17 +402,22 @@ function onContactDropdown(open) {
 /* 汇总（应收/应付/净债权 + 每个对象的余额）和筛出来的流水互不相干：
    换筛选、点某个对象只重查流水，汇总不动 */
 async function loadSummary() {
-  summary.value = await debtSummary()
+  const seq = ++summarySeq
+  const data = await debtSummary()
+  if (seq !== summarySeq) return
+  summary.value = data
 }
 
 async function loadList() {
+  const seq = ++listSeq
   loading.value = true
   try {
     const page = await pageDebts({ ...query })
+    if (seq !== listSeq) return
     list.value = page.records
     total.value = page.total
   } finally {
-    loading.value = false
+    if (seq === listSeq) loading.value = false
   }
 }
 
