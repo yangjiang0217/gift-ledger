@@ -15,7 +15,7 @@
 
     <div class="picker">
       <span class="tag">第</span>
-      <el-input-number
+      <el-input-number autocomplete="off"
         v-model="startNo"
         :min="1"
         :max="99999"
@@ -24,7 +24,7 @@
         @change="onNoChange"
       />
       <span class="tag">条 到 第</span>
-      <el-input-number
+      <el-input-number autocomplete="off"
         v-model="endNo"
         :min="1"
         :max="99999"

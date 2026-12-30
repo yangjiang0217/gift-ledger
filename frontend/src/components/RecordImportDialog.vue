@@ -20,7 +20,7 @@
     </p>
 
     <div class="pick">
-      <input
+      <input autocomplete="off"
         ref="fileInput"
         type="file"
         accept=".xlsx,.xls"

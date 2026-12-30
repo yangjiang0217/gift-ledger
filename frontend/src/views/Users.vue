@@ -76,10 +76,10 @@
     <el-dialog v-if="dialogVisible" v-model="dialogVisible" :title="form.id ? '编辑用户' : '新增用户'" width="420px">
       <el-form :model="form" label-width="auto" class="user-form">
         <el-form-item label="账号">
-          <el-input v-model="form.username" :disabled="!!form.id" maxlength="50" placeholder="登录账号" />
+          <el-input autocomplete="off" v-model="form.username" :disabled="!!form.id" maxlength="50" placeholder="登录账号" />
         </el-form-item>
         <el-form-item label="姓名">
-          <el-input v-model="form.realName" maxlength="50" placeholder="如：妈妈" />
+          <el-input autocomplete="off" v-model="form.realName" maxlength="50" placeholder="如：妈妈" />
         </el-form-item>
         <el-form-item label="角色">
           <el-select v-model="form.role" :disabled="roleLocked" style="width: 100%">

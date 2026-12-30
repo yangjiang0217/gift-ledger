@@ -13,7 +13,7 @@
       <el-select v-model="query.action" placeholder="全部操作" clearable class="f-action" @change="reload">
         <el-option v-for="a in actionOptions" :key="a.value" :label="a.label" :value="a.value" />
       </el-select>
-      <el-input
+      <el-input autocomplete="off"
         v-model="query.keyword"
         :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情'"
         maxlength="50"

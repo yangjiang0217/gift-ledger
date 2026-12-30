@@ -9,13 +9,13 @@
   >
     <el-form label-width="auto" class="pwd-form" @submit.prevent>
       <el-form-item label="原密码">
-        <el-input v-model="form.oldPassword" type="password" show-password placeholder="现在用的密码" />
+        <el-input autocomplete="new-password" v-model="form.oldPassword" type="password" show-password placeholder="现在用的密码" />
       </el-form-item>
       <el-form-item label="新密码">
-        <el-input v-model="form.newPassword" type="password" show-password placeholder="至少 6 位" />
+        <el-input autocomplete="new-password" v-model="form.newPassword" type="password" show-password placeholder="至少 6 位" />
       </el-form-item>
       <el-form-item label="再输一次">
-        <el-input v-model="form.confirm" type="password" show-password placeholder="和新密码保持一致" @keyup.enter="save" />
+        <el-input autocomplete="new-password" v-model="form.confirm" type="password" show-password placeholder="和新密码保持一致" @keyup.enter="save" />
       </el-form-item>
     </el-form>
     <p class="pwd-note">改完这一处不用重登，别的设备上已登录的会被踢下线；下次登录请用新密码。</p>

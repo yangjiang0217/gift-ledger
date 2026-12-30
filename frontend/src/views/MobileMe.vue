@@ -126,7 +126,7 @@
           用姓名首字
         </button>
       </div>
-      <input ref="fileInput" type="file" accept="image/*" hidden @change="onPickFile" />
+      <input autocomplete="off" ref="fileInput" type="file" accept="image/*" hidden @change="onPickFile" />
       <div class="preview">
         <span class="preview-label">效果</span>
         <span class="big-avatar sm" :class="draftIsImage ? '' : draftPresetClass">
@@ -142,7 +142,7 @@
 
     <!-- 改姓名 -->
     <el-dialog v-if="nameVisible" v-model="nameVisible" title="改姓名" class="me-dialog" width="380px">
-      <el-input v-model="draftName" maxlength="20" show-word-limit placeholder="如：爸爸" />
+      <el-input autocomplete="off" v-model="draftName" maxlength="20" show-word-limit placeholder="如：爸爸" />
       <p class="dlg-note">这个名字只在账本里显示，用来区分谁记的账。</p>
       <template #footer>
         <el-button @click="nameVisible = false">取消</el-button>
@@ -154,13 +154,13 @@
     <el-dialog v-if="pwdVisible" v-model="pwdVisible" title="改密码" class="me-dialog" width="380px">
       <el-form label-position="top">
         <el-form-item label="原密码">
-          <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="现在用的密码" />
+          <el-input autocomplete="new-password" v-model="pwdForm.oldPassword" type="password" show-password placeholder="现在用的密码" />
         </el-form-item>
         <el-form-item label="新密码">
-          <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位" />
+          <el-input autocomplete="new-password" v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位" />
         </el-form-item>
         <el-form-item label="再输一次">
-          <el-input v-model="pwdForm.confirm" type="password" show-password placeholder="和新密码保持一致" />
+          <el-input autocomplete="new-password" v-model="pwdForm.confirm" type="password" show-password placeholder="和新密码保持一致" />
         </el-form-item>
       </el-form>
       <p class="dlg-note">改完还能接着用，下次登录请用新密码。忘了密码只能找管理员重置。</p>

@@ -23,7 +23,7 @@
     </div>
 
     <div class="panel filters">
-      <el-input
+      <el-input autocomplete="off"
         v-model="query.keyword"
         class="kw"
         placeholder="搜对象、地址、事由"
