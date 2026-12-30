@@ -39,8 +39,6 @@ public class JwtInterceptor implements HandlerInterceptor {
         try {
             Claims claims = jwtUtil.parse(token);
             Long userId = Long.valueOf(claims.getSubject());
-            String username = claims.get("username", String.class);
-            String role = claims.get("role", String.class);
             // 停用要立刻生效：每次请求核一下账号还在不在、是不是启用状态
             SysUser user = sysUserMapper.selectById(userId);
             if (user == null || (user.getStatus() != null && user.getStatus() == 0)) {
@@ -52,12 +50,14 @@ public class JwtInterceptor implements HandlerInterceptor {
             if ((tokenVersion == null ? 0 : tokenVersion) != curVersion) {
                 throw new BizException(401, "密码已修改，请重新登录");
             }
-            // 滑动续期：快到期了就换一个新的，放在响应头里让前端替换；角色顺手取库里的最新值
+            // 滑动续期：快到期了就换一个新的，放在响应头里让前端替换
             if (jwtUtil.shouldRenew(claims)) {
                 response.setHeader(RENEW_HEADER,
                         jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole(), curVersion));
             }
-            UserContext.set(new CurrentUser(userId, username, role));
+            // 用户名和角色一律取库里的当前值：管理员改过角色，这个人手上的 token 还带着旧角色，
+            // 光靠 token 里的 claim 判断会让降权一直不生效（滑动续期还会不断续发旧角色）
+            UserContext.set(new CurrentUser(userId, user.getUsername(), user.getRole()));
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             throw new BizException(401, "未登录或登录已过期");
