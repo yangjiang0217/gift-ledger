@@ -88,12 +88,10 @@
             <el-option label="只读" value="viewer" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="!form.id" label="初始密码">
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
-        </el-form-item>
       </el-form>
       <!-- 说明文字放到表单外，跟左边的标签同一列起头、通栏走到底，不再单独挤一行 -->
-      <div v-if="roleLocked || form.id" class="dlg-notes">
+      <div class="dlg-notes">
+        <p v-if="!form.id" class="pwd-tip">密码不用填，保存后系统生成一个随机密码，只显示这一次。</p>
         <p v-if="roleLocked" class="pwd-tip">内置管理员的角色固定为管理员，不能改。</p>
         <p v-if="form.id && String(form.id) === String(currentUserId)" class="pwd-tip">
           要改自己的密码：{{ isPhone ? '到「我的 → 登录密码」' : '点右上角账号 →「改密码」' }}，那里要填原密码；这里只能重置成系统随机密码。
@@ -106,9 +104,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-if="resetVisible" v-model="resetVisible" title="新的登录密码" width="420px">
+    <el-dialog v-if="resetVisible" v-model="resetVisible" :title="resetInfo.mode === 'create' ? '账号已建好' : '新的登录密码'" width="420px">
       <p class="reset-lead">
-        「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码已重置，旧密码立刻作废。
+        <template v-if="resetInfo.mode === 'create'">
+          「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码由系统生成，登录后请先改掉。
+        </template>
+        <template v-else>
+          「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码已重置，旧密码立刻作废。
+        </template>
       </p>
       <div class="reset-pwd num">{{ resetInfo.password }}</div>
       <p class="reset-note">系统随机生成，只显示这一次。请当面或私下发给本人，登录后到「我的」里改掉。</p>
@@ -136,9 +139,9 @@ const list = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
-const form = reactive({ id: null, username: '', realName: '', role: 'normal', password: '' })
+const form = reactive({ id: null, username: '', realName: '', role: 'normal' })
 const resetVisible = ref(false)
-const resetInfo = reactive({ name: '', username: '', password: '' })
+const resetInfo = reactive({ mode: 'reset', name: '', username: '', password: '' })
 
 const roleLocked = computed(() => !!form.id && form.username === BUILTIN_ADMIN)
 
@@ -165,12 +168,12 @@ async function load() {
 }
 
 function openCreate() {
-  Object.assign(form, { id: null, username: '', realName: '', role: 'normal', password: '' })
+  Object.assign(form, { id: null, username: '', realName: '', role: 'normal' })
   dialogVisible.value = true
 }
 
 function openEdit(row) {
-  Object.assign(form, { id: row.id, username: row.username, realName: row.realName, role: row.role, password: '' })
+  Object.assign(form, { id: row.id, username: row.username, realName: row.realName, role: row.role })
   dialogVisible.value = true
 }
 
@@ -179,20 +182,29 @@ async function onSave() {
     ElMessage.warning('账号不能为空')
     return
   }
-  if (!form.id && (!form.password || form.password.length < 6)) {
-    ElMessage.warning('初始密码至少 6 位')
-    return
-  }
   saving.value = true
   try {
     if (form.id) {
-      await updateUser(form)
+      // 编辑资料和改密码是两件事：编辑请求里不带密码，改密码走「重置密码」
+      const { id, username, realName, role } = form
+      await updateUser({ id, username, realName, role })
+      ElMessage.success('保存成功')
+      dialogVisible.value = false
+      load()
     } else {
-      await createUser(form)
+      // 建号不填密码：后端生成随机密码并只在这一次返回，前端弹窗给管理员抄给本人
+      const { id, ...info } = form
+      const pwd = await createUser(info)
+      Object.assign(resetInfo, {
+        mode: 'create',
+        name: form.realName || form.username,
+        username: form.username,
+        password: pwd
+      })
+      dialogVisible.value = false
+      load()
+      resetVisible.value = true
     }
-    ElMessage.success('保存成功')
-    dialogVisible.value = false
-    load()
   } finally {
     saving.value = false
   }
@@ -210,6 +222,7 @@ async function onResetPassword(row) {
   )
   const pwd = await resetUserPassword(row.id)
   Object.assign(resetInfo, {
+    mode: 'reset',
     name: row.realName || row.username,
     username: row.username,
     password: pwd

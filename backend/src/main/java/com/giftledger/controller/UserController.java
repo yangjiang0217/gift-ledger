@@ -26,10 +26,10 @@ public class UserController {
         return Result.ok(sysUserService.list().stream().map(UserVO::of).toList());
     }
 
+    /** 新建账号：密码由系统随机生成，明文只回这一次，由管理员转告本人 */
     @PostMapping
-    public Result<Void> create(@Valid @RequestBody UserSaveRequest req) {
-        sysUserService.create(req);
-        return Result.ok();
+    public Result<String> create(@Valid @RequestBody UserSaveRequest req) {
+        return Result.ok(sysUserService.create(req));
     }
 
     @PutMapping

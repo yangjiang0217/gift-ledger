@@ -49,10 +49,14 @@ public class SysUserService {
         return users;
     }
 
-    public void create(UserSaveRequest req) {
+    /**
+     * 新建账号：密码不由人工指定，统一系统随机生成，明文只在这一次返回给管理员转告本人
+     */
+    public String create(UserSaveRequest req) {
         PermissionGuard.requireAdmin();
-        if (!StringUtils.hasText(req.getPassword()) || req.getPassword().length() < 6) {
-            throw new BizException("密码不能为空且至少 6 位");
+        // 建号和改密码分开：建号只填账号、姓名、角色，密码由系统生成
+        if (StringUtils.hasText(req.getPassword())) {
+            throw new BizException("新建账号不用填密码，系统会自动生成一个");
         }
         String username = req.getUsername() == null ? "" : req.getUsername().trim();
         if (!StringUtils.hasText(username)) {
@@ -76,12 +80,15 @@ public class SysUserService {
         }
         SysUser user = new SysUser();
         user.setUsername(username);
-        user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+        // 随机密码，和重置密码同一套规则；明文不进日志，只回给管理员这一次
+        String plain = randomPassword();
+        user.setPasswordHash(passwordEncoder.encode(plain));
         user.setRealName(realName);
         user.setRole(req.getRole());
         sysUserMapper.insert(user);
         opLogService.record(OpLogService.USER_CREATE, "USER", user.getId(),
-                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "）");
+                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "），初始密码由系统生成");
+        return plain;
     }
 
     public void update(UserSaveRequest req) {
@@ -109,22 +116,17 @@ public class SysUserService {
         if (realName.length() > 50) {
             throw new BizException("姓名最多 50 个字符，现在有 " + realName.length() + " 个");
         }
+        // 编辑资料只改姓名和角色，改密码是另一件事：走「重置密码」，那里会顺带把人踢下线
+        if (StringUtils.hasText(req.getPassword())) {
+            throw new BizException("编辑资料不改密码，要改密码请用「重置密码」");
+        }
         exist.setRealName(realName);
         exist.setRole(isBuiltinAdmin(exist) ? "admin" : req.getRole());
-        if (StringUtils.hasText(req.getPassword())) {
-            if (req.getPassword().length() < 6) {
-                throw new BizException("密码至少 6 位");
-            }
-            exist.setPasswordHash(passwordEncoder.encode(req.getPassword()));
-            // 编辑里顺带改密码，也要把这个人的旧会话作废，不然旧 token 还能用到自然过期
-            exist.setPwdVersion(nextPwdVersion(exist.getPwdVersion()));
-        }
         if (sysUserMapper.updateById(exist) == 0) {
             throw new BizException("账号刚被其他人改过，请刷新后再试");
         }
         opLogService.record(OpLogService.USER_UPDATE, "USER", exist.getId(),
-                "修改账号 " + exist.getUsername() + "（" + safe(exist.getRealName()) + "·" + roleLabel(exist.getRole()) + "）"
-                        + (StringUtils.hasText(req.getPassword()) ? "，同时改了密码，已登录会话下线" : ""));
+                "修改账号 " + exist.getUsername() + "（" + safe(exist.getRealName()) + "·" + roleLabel(exist.getRole()) + "）");
     }
 
     /**

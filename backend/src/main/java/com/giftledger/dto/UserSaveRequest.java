@@ -13,7 +13,7 @@ public class UserSaveRequest {
     @NotBlank(message = "账号不能为空")
     private String username;
 
-    /** 新增时必填；编辑时留空表示不修改密码 */
+    /** 密码不从这里传：新建账号由系统生成，改密码走「重置密码」；带了值接口会直接拒绝 */
     private String password;
 
     private String realName;
