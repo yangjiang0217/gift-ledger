@@ -12,6 +12,7 @@
           v-for="item in menus"
           :key="item.path"
           :to="item.path"
+          replace
           class="nav-item"
           :class="{ active: activeMenu === item.path }"
         >
@@ -86,7 +87,7 @@
         <span class="mark"></span>
         人情账本
       </span>
-      <button type="button" class="me-btn" @click="router.push('/me')">
+      <button type="button" class="me-btn" @click="router.replace('/me')">
         <span class="avatar-sm" :class="avatarIsImage ? '' : avatarPreset">
           <img v-if="avatarIsImage" :src="avatar" alt="" />
           <template v-else>{{ initial }}</template>
@@ -109,7 +110,7 @@
         type="button"
         class="tab"
         :class="{ active: isActive(t) }"
-        @click="router.push(t.path)"
+        @click="router.replace(t.path)"
       >
         <span class="ico" v-html="t.icon"></span>
         <span class="tlabel">{{ t.label }}</span>
@@ -128,7 +129,7 @@
         type="button"
         class="tab"
         :class="{ active: isActive(t) }"
-        @click="router.push(t.path)"
+        @click="router.replace(t.path)"
       >
         <span class="ico" v-html="t.icon"></span>
         <span class="tlabel">{{ t.label }}</span>
@@ -338,9 +339,10 @@ function isActive(tab) {
    顶上却写着「我的」、正文写着「用户管理」，看着像走错了地方 */
 const parentLabel = computed(() => route.meta.title || '返回')
 
+/* 二级页（用户管理、操作日志）的返回：站内导航全走 replace，历史里不再压站内条目，
+   这里再用 router.back() 会直接退出账本，所以显式回它们共同的上一级「我的」 */
 function goBack() {
-  if (window.history.length > 1) router.back()
-  else router.replace('/me')
+  router.replace('/me')
 }
 
 function onLogout() {

@@ -108,7 +108,7 @@ async function onLogin() {
     /* 登录前想去哪就回哪；只认站内以单个斜杠开头的路径，防止被拼上外部地址 */
     const back = route.query.redirect
     const safe = typeof back === 'string' && back.startsWith('/') && !back.startsWith('//') ? back : '/'
-    router.push(safe)
+    router.replace(safe)
   } catch (e) {
     // 登录失败要在原地给人看原因（账号或密码错误、账号已停用），不能静默丢掉
     ElMessage.error(e?.message || '登录失败，请稍后再试')

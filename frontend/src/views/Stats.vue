@@ -235,7 +235,7 @@ async function onPick(id) {
 }
 
 function gotoRecords() {
-  router.push({ path: '/records', query: { contactId: picked.value } })
+  router.replace({ path: '/records', query: { contactId: picked.value } })
 }
 
 /* 送实物不知道价钱时金额留空，这里说明金额合计没把它们算成 0 元 */

@@ -221,7 +221,8 @@ const router = useRouter()
 
 /* 只从卡片底部的「往来记录」按钮进：看这位的全部人情往来，记录页按 contactId 筛好 */
 function goRecords(row) {
-  router.push({ path: '/records', query: { contactId: row.id } })
+  // 站内跳转一律 replace，不往浏览器历史里压条目
+  router.replace({ path: '/records', query: { contactId: row.id } })
 }
 
 function openCreate() {

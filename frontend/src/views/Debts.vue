@@ -458,7 +458,7 @@ function resetQuery() {
 }
 
 function goRecords() {
-  router.push('/records')
+  router.replace('/records')
 }
 
 function pickContact(c) {

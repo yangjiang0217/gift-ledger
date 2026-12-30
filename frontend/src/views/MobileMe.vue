@@ -64,7 +64,7 @@
         </span>
       </button>
 
-      <button type="button" class="cell" @click="router.push('/users')">
+      <button type="button" class="cell" @click="router.replace('/users')">
         <span class="cell-main">
           <span class="cell-title">用户管理</span>
           <span class="cell-desc">按角色分配权限，不用了随时停用</span>
@@ -72,7 +72,7 @@
         <span class="cell-extra arrow">›</span>
       </button>
 
-      <button type="button" class="cell" @click="router.push('/logs')">
+      <button type="button" class="cell" @click="router.replace('/logs')">
         <span class="cell-main">
           <span class="cell-title">操作日志</span>
           <span class="cell-desc">谁改了什么、谁登录过，都记在这里</span>

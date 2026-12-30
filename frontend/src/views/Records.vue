@@ -402,7 +402,7 @@ function resetQuery() {
 }
 
 function goDebts() {
-  router.push('/debts')
+  router.replace('/debts')
 }
 
 function openEdit(row) {

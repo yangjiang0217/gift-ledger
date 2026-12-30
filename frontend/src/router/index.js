@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 
 const routes = [
-  { path: '/login', name: 'Login', component: () => import('../views/Login.vue') },
+  { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { title: '登录' } },
   {
     path: '/',
     component: () => import('../views/Layout.vue'),
@@ -44,6 +44,12 @@ router.beforeEach((to) => {
     if (user.role !== 'admin') return '/stats'
   }
   return true
+})
+
+// 标签标题只做到页面级（菜单粗项），不拼对象名、搜索词这类细内容
+// 站内跳转统一走 replace（见各页 router.replace），浏览器历史里不再堆一串同名条目
+router.afterEach((to) => {
+  document.title = to.meta && to.meta.title ? `${to.meta.title} · 人情账本` : '人情账本'
 })
 
 export default router
