@@ -19,6 +19,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -120,13 +121,24 @@ public class SysUserService {
         if (StringUtils.hasText(req.getPassword())) {
             throw new BizException("编辑资料不改密码，要改密码请用「重置密码」");
         }
+        String oldRealName = exist.getRealName();
+        String oldRole = exist.getRole();
         exist.setRealName(realName);
         exist.setRole(isBuiltinAdmin(exist) ? "admin" : req.getRole());
         if (sysUserMapper.updateById(exist) == 0) {
             throw new BizException("账号刚被其他人改过，请刷新后再试");
         }
+        // 日志写清哪一项从什么变成了什么，只看一句「修改账号」看不出改动
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(oldRealName, exist.getRealName())) {
+            changes.add("姓名 " + safe(oldRealName) + " → " + safe(exist.getRealName()));
+        }
+        if (!Objects.equals(oldRole, exist.getRole())) {
+            changes.add("角色 " + roleLabel(oldRole) + " → " + roleLabel(exist.getRole()));
+        }
+        String head = "账号 " + exist.getUsername();
         opLogService.record(OpLogService.USER_UPDATE, "USER", exist.getId(),
-                "修改账号 " + exist.getUsername() + "（" + safe(exist.getRealName()) + "·" + roleLabel(exist.getRole()) + "）");
+                changes.isEmpty() ? head + "：保存时没有改动任何字段" : head + "：" + String.join("；", changes));
     }
 
     /**
@@ -147,11 +159,22 @@ public class SysUserService {
                 throw new BizException("头像格式不支持");
             }
         }
+        String oldRealName = user.getRealName();
+        String oldAvatar = user.getAvatar();
         user.setRealName(req.getRealName().trim());
         user.setAvatar(StringUtils.hasText(avatar) ? avatar : null);
         sysUserMapper.updateById(user);
+        // 头像可能是几百 KB 的图片串，日志里只写改没改、不写内容
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(oldRealName, user.getRealName())) {
+            changes.add("姓名 " + safe(oldRealName) + " → " + safe(user.getRealName()));
+        }
+        if (!Objects.equals(StringUtils.hasText(oldAvatar) ? oldAvatar : null,
+                StringUtils.hasText(user.getAvatar()) ? user.getAvatar() : null)) {
+            changes.add(avatarLabel(oldAvatar) + " → " + avatarLabel(user.getAvatar()));
+        }
         opLogService.record(OpLogService.PROFILE_UPDATE, "USER", user.getId(),
-                "修改个人信息：" + safe(user.getRealName()) + "，" + avatarLabel(user.getAvatar()));
+                changes.isEmpty() ? "个人信息：保存时没有改动任何字段" : "个人信息：" + String.join("；", changes));
         user.setPasswordHash(null);
         return user;
     }

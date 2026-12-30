@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -79,11 +80,18 @@ public class ContactService {
         if (contact.getId() == null) {
             throw new BizException("缺少联系人ID");
         }
+        Contact before = contactMapper.selectById(contact.getId());
+        if (before == null) {
+            throw new BizException("联系人不存在");
+        }
         normalizeAndCheck(contact, contact.getId());
         if (contactMapper.updateById(contact) == 0) {
             throw new BizException("联系人不存在");
         }
-        opLogService.record(OpLogService.CONTACT_UPDATE, "CONTACT", contact.getId(), describe(contact));
+        // 以落库后的实际值为准：请求里没带的字段不会更新，拿请求体对比会报出并不存在的变化
+        Contact after = contactMapper.selectById(contact.getId());
+        opLogService.record(OpLogService.CONTACT_UPDATE, "CONTACT", contact.getId(),
+                after == null ? describe(contact) : describeUpdate(before, after));
     }
 
     /**
@@ -134,6 +142,30 @@ public class ContactService {
             return "对象未知";
         }
         return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+    }
+
+    /**
+     * 修改日志：逐字段写出「旧 → 新」，看日志的人不用再猜哪一项变了；
+     * 一个字段都没动也如实说明，避免出现「修改对象：张三」这种等于没说的记录。
+     */
+    private String describeUpdate(Contact before, Contact after) {
+        List<String> changes = new ArrayList<>();
+        addChange(changes, "姓名", before.getName(), after.getName());
+        addChange(changes, "地址", before.getAddress(), after.getAddress());
+        addChange(changes, "备注", before.getRemark(), after.getRemark());
+        String head = describe(after);
+        if (changes.isEmpty()) {
+            return head + "：保存时没有改动任何字段";
+        }
+        return head + "：" + String.join("；", changes);
+    }
+
+    private void addChange(List<String> out, String label, String before, String after) {
+        String b = StringUtils.hasText(before) ? before : "（空）";
+        String a = StringUtils.hasText(after) ? after : "（空）";
+        if (!b.equals(a)) {
+            out.add(label + " " + b + " → " + a);
+        }
     }
 
     /** 按 id 取一位对象：从对象页点进往来记录时，下拉里不一定有它（对象可能上千） */

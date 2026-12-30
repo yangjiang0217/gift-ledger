@@ -102,7 +102,8 @@ public class RecordService {
         if (rows == 0) {
             throw new BizException("记录已被他人修改，请刷新后重试");
         }
-        opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(), describe(record));
+        opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(),
+                describeUpdate(exist, recordMapper.selectById(record.getId())));
     }
 
     /** 新增记账只许挂到存在且未停用的对象上 */
@@ -323,6 +324,86 @@ public class RecordService {
             sb.append("（").append(r.getRecordDate()).append("）");
         }
         return sb.toString();
+    }
+
+    /**
+     * 修改日志：写出「对象 哪天：字段 旧 → 新」，逐项列出真正动过的字段；
+     * 一项都没动也如实说明，不再只留一句「修改往来」，看了等于没看。
+     */
+    private String describeUpdate(GiftRecord before, GiftRecord after) {
+        if (before == null || after == null) {
+            return "记录未知";
+        }
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(before.getContactId(), after.getContactId())) {
+            changes.add("对象 " + contactLabel(before.getContactId()) + " → " + contactLabel(after.getContactId()));
+        }
+        if (!Objects.equals(before.getRecordDate(), after.getRecordDate())) {
+            changes.add("日期 " + textOf(before.getRecordDate()) + " → " + textOf(after.getRecordDate()));
+        }
+        if (KIND_DEBT.equals(after.getRecordKind())
+                && !Objects.equals(before.getDebtSubType(), after.getDebtSubType())) {
+            changes.add("借还类型 " + debtLabel(before.getDebtSubType()) + " → " + debtLabel(after.getDebtSubType()));
+        }
+        if (!Objects.equals(before.getDirection(), after.getDirection())) {
+            changes.add("方向 " + textOf(before.getDirection()) + " → " + textOf(after.getDirection()));
+        }
+        if (!Objects.equals(before.getReason(), after.getReason())) {
+            changes.add("事由 " + textOf(before.getReason()) + " → " + textOf(after.getReason()));
+        }
+        if (!Objects.equals(before.getGiftCategory(), after.getGiftCategory())) {
+            changes.add("礼品类型 " + textOf(before.getGiftCategory()) + " → " + textOf(after.getGiftCategory()));
+        }
+        if (!sameAmount(before.getAmount(), after.getAmount())) {
+            changes.add("金额 " + moneyOf(before.getAmount()) + " → " + moneyOf(after.getAmount()));
+        }
+        if (!Objects.equals(before.getGiftContent(), after.getGiftContent())) {
+            changes.add("明细 " + textOf(before.getGiftContent()) + " → " + textOf(after.getGiftContent()));
+        }
+        if (!Objects.equals(before.getRemark(), after.getRemark())) {
+            changes.add("备注 " + textOf(before.getRemark()) + " → " + textOf(after.getRemark()));
+        }
+        String head = contactLabel(after.getContactId()) + " " + textOf(after.getRecordDate());
+        if (changes.isEmpty()) {
+            return head + "：保存时没有改动任何字段";
+        }
+        return head + "：" + String.join("；", changes);
+    }
+
+    /** 日志里写对象：姓名（地址），地址为空就只写姓名 */
+    private String contactLabel(Long contactId) {
+        if (contactId == null) {
+            return "未指定";
+        }
+        Contact c = contactMapper.selectById(contactId);
+        if (c == null) {
+            return "对象#" + contactId;
+        }
+        return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
+    }
+
+    /** 日志里的字段值：空值统一写（空），别留一个看不出是空还是没写的破折号 */
+    private String textOf(Object value) {
+        if (value == null) {
+            return "（空）";
+        }
+        String s = String.valueOf(value).trim();
+        return s.isEmpty() ? "（空）" : s;
+    }
+
+    private String moneyOf(BigDecimal amount) {
+        return amount == null ? "（空）" : "¥" + amount.stripTrailingZeros().toPlainString();
+    }
+
+    /** 金额按数值比，200 和 200.00 算没变 */
+    private boolean sameAmount(BigDecimal a, BigDecimal b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.compareTo(b) == 0;
     }
 
     private LambdaQueryWrapper<GiftRecord> buildWrapper(RecordQuery query) {
