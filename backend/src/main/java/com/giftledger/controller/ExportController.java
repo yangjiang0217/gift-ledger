@@ -27,8 +27,10 @@ public class ExportController {
 
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("UTF-8");
+        // RFC 5987：filename 给老浏览器做 ASCII 兜底，filename*=UTF-8''… 才是中文真名
         String fileName = URLEncoder.encode("人情记录", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
-        response.setHeader("Content-Disposition", "attachment; filename=" + fileName + ".xlsx");
+        response.setHeader("Content-Disposition",
+                "attachment; filename=records.xlsx; filename*=UTF-8''" + fileName + ".xlsx");
 
         EasyExcel.write(response.getOutputStream(), RecordExportVO.class)
                 .sheet("人情记录")
