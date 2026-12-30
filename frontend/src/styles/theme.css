@@ -472,6 +472,11 @@ body {
   box-shadow: 0 12px 28px -18px rgba(31, 27, 63, 0.5);
 }
 
+/* 正在离场的提示条已经看不见了，就别再接收点击，免得挡住页面顶部的按钮 */
+.el-message.el-message-fade-leave-active {
+  pointer-events: none;
+}
+
 .el-message .el-message__content {
   font-weight: 600;
 }
