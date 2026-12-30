@@ -34,8 +34,7 @@
         v-for="row in list"
         :key="row.id"
         class="person-card"
-        :class="{ off: row.status === 0, 'can-open': true }"
-        @click="goRecords(row)"
+        :class="{ off: row.status === 0 }"
       >
         <header class="head">
           <span class="avatar">{{ (row.name || '?').slice(0, 1) }}</span>
@@ -220,7 +219,7 @@ function reload() {
 
 const router = useRouter()
 
-/* 点对象直接看这位的全部人情往来，记录页按 contactId 筛好 */
+/* 只从卡片底部的「往来记录」按钮进：看这位的全部人情往来，记录页按 contactId 筛好 */
 function goRecords(row) {
   router.push({ path: '/records', query: { contactId: row.id } })
 }
@@ -356,21 +355,6 @@ onUnmounted(() => {
   align-content: stretch;
 }
 
-.person-card.can-open {
-  cursor: pointer;
-  transition: transform 0.16s, box-shadow 0.16s, border-color 0.16s;
-}
-
-.person-card.can-open:hover {
-  transform: translateY(-1px);
-  border-color: rgba(123, 92, 255, 0.42);
-  box-shadow: 0 12px 26px -18px rgba(108, 92, 231, 0.55);
-}
-
-.person-card.can-open:active {
-  transform: translateY(0);
-}
-
 .open-records .chev {
   display: inline-block;
   margin-left: 2px;
@@ -464,11 +448,8 @@ onUnmounted(() => {
   vertical-align: middle;
 }
 
-.person-card:hover {
-  border-color: #ddd7f6;
-  box-shadow: var(--shadow-2);
-  transform: translateY(-1px);
-}
+/* 卡片整块不再响应点击，避免和编辑、停用、往来记录按钮抢；hover 也不再上浮，
+   免得看着像能点。要看看这位的往来，只走卡片底部那颗「往来记录」按钮 */
 
 .head {
   display: flex;
