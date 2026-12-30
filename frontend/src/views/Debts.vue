@@ -217,7 +217,7 @@
       <el-empty
         v-if="!loading && !list.length"
         :image-size="76"
-        description="还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸"
+        :description="emptyText"
       />
 
     </div>
@@ -278,6 +278,14 @@ const query = reactive({
   debtSubType: '',
   contactId: null,
   includeVoided: false
+})
+
+/* 空列表分两种：本来就没记过借还，还是筛选没命中；文案分开，不然筛到空会以为记录没了 */
+const emptyText = computed(() => {
+  const filtered = !!String(query.keyword || '').trim() || !!query.debtSubType || !!query.contactId
+  return filtered
+    ? '没有符合条件的借还记录，换个筛选试试'
+    : '还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸'
 })
 
 const whoScrollRef = ref(null)

@@ -41,7 +41,7 @@
 
     <div class="panel log-panel" :class="{ loading }">
       <div v-if="!list.length && !loading" class="empty">
-        还没有操作记录，从现在起每一步都会留痕
+        {{ hasFilter ? '没有符合条件的记录，换个条件试试' : '还没有操作记录，从现在起每一步都会留痕' }}
       </div>
 
       <div v-for="row in list" :key="row.id" class="log-row" :class="{ failed: row.result === 0 }">
@@ -76,7 +76,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listLogs } from '../api/log'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
@@ -128,6 +128,11 @@ const ACTION_LABELS = [
 /* 筛选里不再给「删除往来」：往来现在只作废、不删除，这条留着只会误导；
    旧日志照样能按标签显示 */
 const actionOptions = ACTION_LABELS.filter((a) => a.value !== 'RECORD_DELETE')
+
+/* 空列表分两种：本来就没有日志，还是筛选没命中。文案要分开，不然筛到空会以为日志被清了 */
+const hasFilter = computed(() =>
+  !!(String(query.keyword || '').trim() || query.action || (dateRange.value && dateRange.value.length))
+)
 
 const actionText = (code) => ACTION_LABELS.find((a) => a.value === code)?.label || code || '操作'
 

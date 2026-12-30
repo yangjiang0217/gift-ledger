@@ -116,11 +116,15 @@ public class SysUserService {
                 throw new BizException("密码至少 6 位");
             }
             exist.setPasswordHash(passwordEncoder.encode(req.getPassword()));
+            // 编辑里顺带改密码，也要把这个人的旧会话作废，不然旧 token 还能用到自然过期
+            exist.setPwdVersion(nextPwdVersion(exist.getPwdVersion()));
         }
-        sysUserMapper.updateById(exist);
+        if (sysUserMapper.updateById(exist) == 0) {
+            throw new BizException("账号刚被其他人改过，请刷新后再试");
+        }
         opLogService.record(OpLogService.USER_UPDATE, "USER", exist.getId(),
                 "修改账号 " + exist.getUsername() + "（" + safe(exist.getRealName()) + "·" + roleLabel(exist.getRole()) + "）"
-                        + (StringUtils.hasText(req.getPassword()) ? "，同时改了密码" : ""));
+                        + (StringUtils.hasText(req.getPassword()) ? "，同时改了密码，已登录会话下线" : ""));
     }
 
     /**
