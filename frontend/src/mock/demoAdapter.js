@@ -832,6 +832,11 @@ function handle(config) {
 
   // 登录
   if (url === '/auth/login' && method === 'post') {
+    if (/[^\x21-\x7e]/.test(body.password || '')) {
+      addLog(db, 'AUTH_LOGIN_FAIL', '登录失败：密码含非法字符', { result: 0, targetType: 'AUTH', username: body.username || '' })
+      saveDb(db)
+      return fail(400, '密码只能用英文字母、数字和英文符号，不能有中文、空格、全角字符或表情')
+    }
     const u = db.users.find((x) => x.username === body.username)
     if (!u || u.password !== body.password) {
       addLog(db, 'AUTH_LOGIN_FAIL', '登录失败：账号或密码错误', { result: 0, targetType: 'AUTH', username: body.username || '' })
@@ -1130,7 +1135,7 @@ function handle(config) {
     const u = db.users.find((x) => x.id === user.userId)
     if (!u) return fail(404, '用户不存在')
     if (u.password !== body.oldPassword) return fail(400, '原密码不对')
-    if (!body.newPassword || body.newPassword.length < 6) return fail(400, '新密码至少 6 位')
+    if (!body.newPassword || body.newPassword.length < 12) return fail(400, '新密码至少 12 位')
     if (body.newPassword === body.oldPassword) return fail(400, '新密码不能和原密码一样')
     u.password = body.newPassword
     addLog(db, 'PASSWORD_CHANGE', `修改本人密码：${u.username}`, { targetType: 'USER', targetId: u.id })
@@ -1138,7 +1143,7 @@ function handle(config) {
     return ok(null)
   }
 
-  // 管理员重置密码：系统随机生成 12 位，大小写加数字
+  // 管理员重置密码：系统随机生成 16 位，大小写加数字
   if (/^\/users\/\d+\/reset-password$/.test(url) && method === 'post') {
     if (!isAdmin) return fail(403, '无权执行该操作')
     const id = Number(url.split('/')[2])
@@ -1148,7 +1153,7 @@ function handle(config) {
     const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     let pwd = ''
     while (true) {
-      pwd = Array.from({ length: 12 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+      pwd = Array.from({ length: 16 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
       if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) break
     }
     u.password = pwd

@@ -157,16 +157,23 @@
           <el-input autocomplete="new-password" v-model="pwdForm.oldPassword" type="password" show-password placeholder="现在用的密码" />
         </el-form-item>
         <el-form-item label="新密码">
-          <el-input autocomplete="new-password" v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位" />
+          <el-input autocomplete="new-password" v-model="pwdForm.newPassword" type="password" show-password placeholder="12-64 位，至少三类字符" />
         </el-form-item>
         <el-form-item label="再输一次">
           <el-input autocomplete="new-password" v-model="pwdForm.confirm" type="password" show-password placeholder="和新密码保持一致" />
         </el-form-item>
       </el-form>
+      <ul v-if="pwdForm.newPassword && pwdViolations.length" class="pwd-bad">
+        <li v-for="(v, i) in pwdViolations" :key="i">{{ describeViolation(v) }}</li>
+      </ul>
+      <div v-if="pwdBad.size" class="pwd-pos" aria-label="不合格位置">
+        <span v-for="n in pwdForm.newPassword.length" :key="n" class="pos" :class="{ bad: pwdBad.has(n) }">{{ n }}</span>
+      </div>
+      <p v-else-if="pwdForm.newPassword" class="pwd-ok">强度符合要求</p>
       <p class="dlg-note">改完还能接着用，下次登录请用新密码。忘了密码只能找管理员重置。</p>
       <template #footer>
         <el-button @click="pwdVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="savePwd">保存</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!!pwdForm.newPassword && pwdViolations.length > 0" @click="savePwd">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -178,6 +185,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useBackup } from '../composables/useBackup'
 import { updateProfile, changeMyPassword } from '../api/user'
+import { checkPassword, describeViolation, badPositions } from '../utils/passwordPolicy'
 
 const router = useRouter()
 const { backuping, backupNow } = useBackup()
@@ -199,6 +207,9 @@ const pwdVisible = ref(false)
 const draftAvatar = ref('')
 const draftName = ref('')
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirm: '' })
+// 边输边校验：违规项带位置，密码内容不回显
+const pwdViolations = computed(() => checkPassword(pwdForm.newPassword, user.value.username, user.value.realName))
+const pwdBad = computed(() => badPositions(pwdViolations.value))
 const fileInput = ref(null)
 
 const draftIsImage = computed(() => draftAvatar.value.startsWith('data:image/'))
@@ -305,8 +316,12 @@ async function savePwd() {
     ElMessage.warning('请填原密码')
     return
   }
-  if (!pwdForm.newPassword || pwdForm.newPassword.length < 6) {
-    ElMessage.warning('新密码至少 6 位')
+  if (!pwdForm.newPassword) {
+    ElMessage.warning('请填新密码')
+    return
+  }
+  if (pwdViolations.value.length) {
+    ElMessage.warning(describeViolation(pwdViolations.value[0]))
     return
   }
   if (pwdForm.newPassword !== pwdForm.confirm) {
@@ -566,8 +581,7 @@ function onLogout() {
 
 .dlg-note {
   margin: 10px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
+  font-size: 12.5px;  color: var(--ink-3);
   line-height: 1.7;
 }
 
@@ -665,5 +679,44 @@ function onLogout() {
   .avatar-grid {
     gap: 14px;
   }
+}
+
+/* 口令校验：逐条列问题，位置条只显示序号 */
+.pwd-bad {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #c45656;
+}
+
+.pwd-ok {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: #3a9d5d;
+}
+
+.pwd-pos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 8px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.pwd-pos .pos {
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  border-radius: 3px;
+  color: var(--ink-3);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.pwd-pos .pos.bad {
+  color: #fff;
+  background: #c45656;
 }
 </style>

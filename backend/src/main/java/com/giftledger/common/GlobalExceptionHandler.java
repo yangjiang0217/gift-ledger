@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -31,6 +32,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BizException.class)
     public Result<Void> handleBiz(BizException e) {
         return Result.error(e.getCode(), e.getMessage());
+    }
+
+    /**
+     * 口令不合规：把「规则码 + 起止位置」带给前端标红，响应里只有位置、没有密码内容
+     */
+    @ExceptionHandler(PasswordPolicyException.class)
+    public Result<List<PasswordPolicy.Violation>> handlePasswordPolicy(PasswordPolicyException e) {
+        Result<List<PasswordPolicy.Violation>> r = new Result<>();
+        r.setCode(e.getCode());
+        r.setMessage(e.getMessage());
+        r.setData(e.getViolations());
+        return r;
     }
 
     /**

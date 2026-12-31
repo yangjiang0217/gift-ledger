@@ -2,6 +2,8 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.giftledger.common.BizException;
+import com.giftledger.common.PasswordPolicy;
+import com.giftledger.common.PasswordPolicyException;
 import com.giftledger.dto.ChangePasswordRequest;
 import com.giftledger.dto.ProfileUpdateRequest;
 import com.giftledger.dto.UserSaveRequest;
@@ -33,7 +35,10 @@ public class SysUserService {
     /** 随机密码用的字符集：去掉 0O1lI 这类容易看错的 */
     private static final String PWD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int RESET_PWD_LENGTH = 12;
+    /** 随机密码长度：16 位，家人手抄一次即可，同时远超 12 位下限 */
+    private static final int RESET_PWD_LENGTH = 16;
+    /** 生成随机密码时最多重试次数，防止策略与字符集互相打脸导致死循环 */
+    private static final int RANDOM_MAX_TRIES = 200;
 
     /** 初始化时内置的管理员账号，改角色或停用会把自己锁在门外，一律不许动 */
     private static final String BUILTIN_ADMIN = "admin";
@@ -196,6 +201,12 @@ public class SysUserService {
         if (passwordEncoder.matches(req.getNewPassword(), user.getPasswordHash())) {
             throw new BizException("新密码不能和原密码一样");
         }
+        // 强度校验：长度、字符类别、键盘连排、连续数字/字母、重复块等，违规项带位置回给前端标红
+        List<PasswordPolicy.Violation> violations =
+                PasswordPolicy.check(req.getNewPassword(), user.getUsername(), user.getRealName());
+        if (!violations.isEmpty()) {
+            throw new PasswordPolicyException(violations);
+        }
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
         user.setPwdVersion(nextPwdVersion(user.getPwdVersion()));
         sysUserMapper.updateById(user);
@@ -234,9 +245,9 @@ public class SysUserService {
         return (current == null ? 0 : current) + 1;
     }
 
-    /** 12 位随机密码，保证大小写字母与数字各至少一个 */
+    /** 16 位随机密码，保证大小写字母与数字各至少一个，并且必须能通过口令策略 */
     private String randomPassword() {
-        while (true) {
+        for (int tryIndex = 0; tryIndex < RANDOM_MAX_TRIES; tryIndex++) {
             StringBuilder sb = new StringBuilder(RESET_PWD_LENGTH);
             for (int i = 0; i < RESET_PWD_LENGTH; i++) {
                 sb.append(PWD_CHARS.charAt(RANDOM.nextInt(PWD_CHARS.length())));
@@ -245,10 +256,12 @@ public class SysUserService {
             boolean hasLower = pwd.chars().anyMatch(Character::isLowerCase);
             boolean hasUpper = pwd.chars().anyMatch(Character::isUpperCase);
             boolean hasDigit = pwd.chars().anyMatch(Character::isDigit);
-            if (hasLower && hasUpper && hasDigit) {
+            // 随机串也可能偶然撞上 abc、qwe、111 这类模式，交给策略过一遍，不合规就重来
+            if (hasLower && hasUpper && hasDigit && PasswordPolicy.passes(pwd, null, null)) {
                 return pwd;
             }
         }
+        throw new BizException("随机密码生成失败，请重试");
     }
 
     /**

@@ -41,6 +41,7 @@
               size="large"
               name="ledger-secret"
               autocomplete="new-password"
+              @input="onPasswordInput"
               @keyup.enter="onLogin"
             />
           </el-form-item>
@@ -93,9 +94,23 @@ function fill(account) {
   form.password = account.password
 }
 
+/**
+ * 密码框只收可见英文字符：中文、全角、表情、空格当场去掉并提示，
+ * 避免打完一串才提交、又看到「账号或密码错误」。
+ */
+function onPasswordInput(val) {
+  if (!/[^\x21-\x7e]/.test(val)) return
+  form.password = val.replace(/[^\x21-\x7e]/g, '')
+  ElMessage.warning('密码只能用英文字母、数字和英文符号，中文、空格和全角符号打不进去')
+}
+
 async function onLogin() {
   if (!form.username || !form.password) {
     ElMessage.warning('请输入账号和密码')
+    return
+  }
+  if (/[^\x21-\x7e]/.test(form.password)) {
+    ElMessage.warning('密码只能用英文字母、数字和英文符号，不能有中文、空格、全角字符或表情')
     return
   }
   loading.value = true

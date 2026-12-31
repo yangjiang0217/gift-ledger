@@ -2,6 +2,7 @@ package com.giftledger.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.giftledger.common.BizException;
+import com.giftledger.common.PasswordPolicy;
 import com.giftledger.dto.LoginRequest;
 import com.giftledger.dto.LoginResponse;
 import com.giftledger.entity.SysUser;
@@ -26,6 +27,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse login(LoginRequest request) {
+        // 登录只拦字符不判强度：密码里有中文、空格、全角、表情时直接说清楚，别让人以为是记错了
+        if (PasswordPolicy.hasIllegalLoginChar(request.getPassword())) {
+            opLogService.recordAnonymous(request.getUsername() == null ? null : request.getUsername().trim(),
+                    OpLogService.AUTH_LOGIN_FAIL, "登录失败：密码含非法字符", OpLogService.FAIL);
+            throw new BizException(400, "密码只能用英文字母、数字和英文符号，不能有中文、空格、全角字符或表情");
+        }
         SysUser user = sysUserMapper.selectOne(
                 new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, request.getUsername().trim()));
 
