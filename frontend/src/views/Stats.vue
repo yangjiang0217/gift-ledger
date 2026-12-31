@@ -184,6 +184,7 @@ import { useRouter } from 'vue-router'
 import { overview as fetchOverview, byContact, byYear, byReason, byCategory } from '../api/stats'
 import { contactOptions as fetchContactOptions } from '../api/contact'
 import { money as fmt, percent as pct, shortMoney as fmtShort } from '../utils/format'
+import { flowNet, flowTotal, flowSplit, ringSegments, barMax, unknownAmountNote } from '../utils/stats'
 
 const loading = ref(false)
 const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0, unknownAmountCount: 0 })
@@ -240,37 +241,18 @@ function gotoRecords() {
 }
 
 /* 送实物不知道价钱时金额留空，这里说明金额合计没把它们算成 0 元 */
-const unknownNote = computed(() => {
-  const n = Number(overview.value.unknownAmountCount || 0)
-  return n > 0 ? `其中 ${n} 笔未填金额（实物）` : '全部往来条目'
-})
+const unknownNote = computed(() => unknownAmountNote(Number(overview.value.unknownAmountCount || 0)))
 
-const net = computed(() => Number(overview.value.totalIn || 0) - Number(overview.value.totalOut || 0))
+/* 净额、总额、两岸占比与环形图切分都在 utils/stats.js，口径只写一处 */
+const net = computed(() => flowNet(overview.value.totalIn, overview.value.totalOut))
+const totalFlow = computed(() => flowTotal(overview.value.totalIn, overview.value.totalOut))
+const split = computed(() => flowSplit(overview.value.totalIn, overview.value.totalOut))
+const inPct = computed(() => split.value.inPct)
+const outPct = computed(() => split.value.outPct)
+const ringStyle = ringSegments
 
-const totalFlow = computed(() => Number(overview.value.totalIn || 0) + Number(overview.value.totalOut || 0))
-const inPct = computed(() =>
-  totalFlow.value > 0 ? Math.round((Number(overview.value.totalIn) / totalFlow.value) * 100) : 0
-)
-const outPct = computed(() => (totalFlow.value > 0 ? 100 - inPct.value : 0))
-
-/* 环形图：周长 2πr（r=46），按百分比切两段 */
-const CIRC = 2 * Math.PI * 46
-
-function ringStyle(percent, offsetPercent) {
-  const len = (percent / 100) * CIRC
-  const offset = (offsetPercent / 100) * CIRC
-  return {
-    strokeDasharray: `${len} ${CIRC - len}`,
-    strokeDashoffset: `${-offset}`
-  }
-}
-
-const reasonMax = computed(() =>
-  Math.max(1, ...reasonStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
-)
-const yearMax = computed(() =>
-  Math.max(1, ...yearStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
-)
+const reasonMax = computed(() => barMax(reasonStats.value))
+const yearMax = computed(() => barMax(yearStats.value))
 
 /* 数字滚动：数据到位时从 0 涨到目标值，避免页面“跳”一下 */
 function useCountUp(source, duration = 720) {

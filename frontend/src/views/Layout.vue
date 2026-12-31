@@ -157,6 +157,20 @@ import { getCurrentUser, keepAlive } from '../api/auth'
 import RecordDialog from '../components/RecordDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 import { pageTitleOverride } from '../utils/pageTitle'
+/* 登录人是谁、能干什么、头像怎么画、底栏哪个亮点：口径都在 utils/profile.js */
+import {
+  isAdminRole,
+  canWriteRole,
+  initialOf,
+  avatarIsImage as avatarIsImageFn,
+  avatarPresetOf,
+  tabActive,
+  isTabPagePath,
+  isFillPagePath,
+  defaultRecordKind,
+  splitTabs,
+  roleText as roleTextOf
+} from '../utils/profile'
 
 const route = useRoute()
 const router = useRouter()
@@ -165,19 +179,19 @@ const { backuping, backupNow } = useBackup()
 /* 头像与姓名可能在「我的」里改过，用响应式的一份，改完立刻更新 */
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const role = computed(() => user.value.role || '')
-const isAdmin = computed(() => role.value === 'admin')
+const isAdmin = computed(() => isAdminRole(role.value))
 /* 只读（viewer）只能看：不出现记账入口 */
-const canWrite = computed(() => role.value !== 'viewer')
-const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
+const canWrite = computed(() => canWriteRole(role.value))
+const roleText = computed(() => roleTextOf(role.value))
 const activeMenu = computed(() => route.path)
 /* 顶栏左侧的栏目名：与各页正文里原来那行大标题同字，正文里就不再重复 */
 /* 页面内部有子标签时（日志页）会覆盖成当前子标签名，离开页面自动清掉 */
 const pageTitle = computed(() => pageTitleOverride.value || route.meta.title || '')
-const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
+const initial = computed(() => initialOf(user.value))
 const avatar = computed(() => user.value.avatar || '')
-const avatarIsImage = computed(() => avatar.value.startsWith('data:image/'))
 const PRESETS = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']
-const avatarPreset = computed(() => (PRESETS.includes(avatar.value) ? avatar.value : ''))
+const avatarIsImage = computed(() => avatarIsImageFn(avatar.value))
+const avatarPreset = computed(() => avatarPresetOf(avatar.value, PRESETS))
 
 function syncUser() {
   user.value = JSON.parse(localStorage.getItem('user') || '{}')
@@ -311,7 +325,8 @@ const menus = computed(() => {
   return list
 })
 
-/* App 底部导航：用户管理收进“我的” */
+/* App 底部导航：用户管理收进“我的”；这里只列路线，二级页的归属见 utils/profile.js */
+const TAB_PATHS = ['/stats', '/records', '/contacts', '/me']
 const tabs = [
   { path: '/stats', label: '概览', icon: iconStats },
   { path: '/records', label: '记录', icon: iconRecords },
@@ -320,12 +335,10 @@ const tabs = [
 ]
 
 /* 记账按钮占底栏正中，左右各一半 Tab，两边才对称 */
-const half = Math.ceil(tabs.length / 2)
-const tabsLeft = tabs.slice(0, half)
-const tabsRight = tabs.slice(half)
+const { left: tabsLeft, right: tabsRight } = splitTabs(tabs)
 
 /* 在借还页点「记一笔」，弹窗直接停在借还那一档，不用再点一次切换 */
-const quickKind = computed(() => (route.path === '/debts' ? 'debt' : 'gift'))
+const quickKind = computed(() => defaultRecordKind(route.path))
 
 /* 中间那个凸起的记账按钮：任何页面都能直接开记，不用先跳记录页 */
 const quickRecordOpen = ref(false)
@@ -342,16 +355,13 @@ function onQuickSaved() {
 }
 
 /* 顶栏跟人情往来一个样：借还算「记录」这一格的下层，不挂返回 */
-const isTabPage = computed(() => tabs.some((t) => t.path === route.path) || route.path === '/debts')
+const isTabPage = computed(() => isTabPagePath(route.path, TAB_PATHS))
 
 /* 列表页自己内部滚动，页面本身不滚 */
-const fillPage = computed(() => ['/records', '/debts', '/contacts', '/logs'].includes(route.path))
+const fillPage = computed(() => isFillPagePath(route.path))
 
 function isActive(tab) {
-  if (tab.path === '/me') return route.path === '/me' || route.path === '/users'
-  // 借还仍在“记录”这个入口下面，底栏不另开一格
-  if (tab.path === '/records') return route.path === '/records' || route.path === '/debts'
-  return route.path === tab.path
+  return tabActive(route.path, tab.path)
 }
 
 /* 二级页顶栏写当前这一页的名字，别再写父页名：从「我的」点进用户管理时，

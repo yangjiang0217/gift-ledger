@@ -86,10 +86,7 @@
           :prefix-icon="Search"
         />
         <el-select v-model="query.debtSubType" class="sel" placeholder="全部类型" clearable>
-          <el-option label="借出" value="lend" />
-          <el-option label="收回" value="collect" />
-          <el-option label="借入" value="borrow" />
-          <el-option label="偿还" value="repay" />
+          <el-option v-for="t in DEBT_TYPE_LIST" :key="t.value" :label="t.label" :value="t.value" />
         </el-select>
         <el-select
           v-model="query.contactId"
@@ -246,7 +243,16 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import {
+  DEBT_TYPES as DEBT_TYPE_LIST,
+  debtLabel,
+  debtEmptyText,
+  voidRowClass,
+  debtTogglePrompt
+} from '../utils/debts'
+import { contactLabel as contactLabelOf } from '../utils/contacts'
+import { askConfirm } from '../utils/confirm'
 import { Search } from '@element-plus/icons-vue'
 import { pageDebts, debtSummary, changeRecordStatus } from '../api/record'
 import { contactOptions } from '../api/contact'
@@ -281,13 +287,8 @@ const query = reactive({
   includeVoided: false
 })
 
-/* 空列表分两种：本来就没记过借还，还是筛选没命中；文案分开，不然筛到空会以为记录没了 */
-const emptyText = computed(() => {
-  const filtered = !!String(query.keyword || '').trim() || !!query.debtSubType || !!query.contactId
-  return filtered
-    ? '没有符合条件的借还记录，换个筛选试试'
-    : '还没有借还记录，借出/还钱都记一条，余额自己会轧出来 💸'
-})
+/* 空列表分两种：本来就没记过借还，还是筛选没命中；文案在 utils/debts.js */
+const emptyText = computed(() => debtEmptyText(query))
 
 /* 流水与汇总各一个请求序号：晚发先回的回包直接丢掉，免得列表显示上一次的筛选结果 */
 let listSeq = 0
@@ -350,15 +351,8 @@ const contacts = ref([])
 const contactLoading = ref(false)
 let contactTimer = null
 
-const TYPE_LABEL = { lend: '借出', collect: '收回', borrow: '借入', repay: '偿还' }
-
-function debtLabel(sub) {
-  return TYPE_LABEL[sub] || '借还'
-}
-
-function contactLabel(c) {
-  return c.address ? `${c.name} · ${c.address}` : c.name
-}
+/* 借还四类的标签与对象的显示写法都在 utils 里，各处保持一致 */
+const contactLabel = contactLabelOf
 
 /* 对象候选等到下拉点开才拉，不点就不问后端；同一关键字不重复拉 */
 const contactKeyword = ref('')
@@ -483,27 +477,14 @@ function onVoidedChange() {
 }
 
 function rowClass({ row }) {
-  return row.status === 0 ? 'row-voided' : ''
+  return voidRowClass(row)
 }
 
+/* 确认文案与「取消」的处理都在 utils/debts.js 与 utils/confirm.js */
 async function onToggleStatus(row, status) {
-  const who = row.contactAddress
-    ? `${row.contactName || '未指定对象'}（${row.contactAddress}）`
-    : row.contactName || '未指定对象'
   const off = status === 0
-  await ElMessageBox.confirm(
-    off
-      ? `确定作废「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？作废后这笔不再算进余额，记录本身仍留着，随时可以恢复。`
-      : `确定恢复「${who} · ${row.recordDate} · ${debtLabel(row.debtSubType)} ¥${money(row.amount)}」吗？`,
-    off ? '作废借还' : '恢复借还',
-    {
-      type: 'warning',
-      confirmButtonText: off ? '确定作废' : '确定恢复',
-      // 作废是破坏性动作，确认键给危险色；恢复不是，保持默认
-      confirmButtonClass: off ? 'el-button--danger' : '',
-      cancelButtonText: '取消'
-    }
-  )
+  const p = debtTogglePrompt(row, status, money)
+  if (!(await askConfirm(p.message, p.title, p.options))) return
   await changeRecordStatus(row.id, status)
   ElMessage.success(off ? '已作废' : '已恢复')
   onSaved()

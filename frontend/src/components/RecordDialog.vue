@@ -190,6 +190,8 @@ import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
 import { contactOptions, createContact, getContact } from '../api/contact'
+import { DEBT_TYPES } from '../utils/debts'
+import { contactLabel as contactLabelOf } from '../utils/contacts'
 import { isRecordDirty, recordSnapshot } from '../utils/recordForm'
 
 const props = defineProps({
@@ -238,13 +240,8 @@ const amountPresets = [200, 300, 500, 800, 1000]
 /* 人情往来就那几件事，点一下比手打快 */
 const reasonPresets = ['结婚', '满月', '乔迁', '生日', '升学', '丧事', '请客', '过节']
 
-/* 借还四类：借出/收回算他欠我，借入/偿还算我欠他 */
-const debtTypes = [
-  { value: 'lend', label: '借出', hint: '我借给他', tone: 'in' },
-  { value: 'collect', label: '收回', hint: '他还给我', tone: 'in' },
-  { value: 'borrow', label: '借入', hint: '他借给我', tone: 'out' },
-  { value: 'repay', label: '偿还', hint: '我还给他', tone: 'out' }
-]
+/* 借还四类：借出/收回算他欠我，借入/偿还算我欠他；定义在 utils/debts.js，与借还页共用 */
+const debtTypes = DEBT_TYPES
 
 const form = reactive({
   id: null,
@@ -288,9 +285,8 @@ function switchKind(kind) {
   }
 }
 
-function contactLabel(c) {
-  return c.address ? `${c.name} · ${c.address}` : c.name
-}
+/* 对象的显示写法（名 · 地址）在 utils/contacts.js，列表与下拉共用一套 */
+const contactLabel = contactLabelOf
 
 /* 下拉已经拉过的关键字，避免每次点开都重复拉同一份候选 */
 const listedKeyword = ref(null)

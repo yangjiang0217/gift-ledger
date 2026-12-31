@@ -123,7 +123,9 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import { contactSnapshot, isContactDirty, statsMapById, contactTogglePrompt } from '../utils/contacts'
+import { askConfirm } from '../utils/confirm'
 import { Search } from '@element-plus/icons-vue'
 import { pageContacts, createContact, updateContact, changeContactStatus } from '../api/contact'
 import { byContact } from '../api/stats'
@@ -150,22 +152,13 @@ const saving = ref(false)
 const form = reactive({ id: null, name: '', address: '', remark: '' })
 
 /* 打开编辑时留一份快照：姓名、地址、备注一个字都没改就说明「保存」没有意义，
-   按钮置灰、onSave 也直接返回，免得日志里多一条什么都没变的记录 */
+   按钮置灰、onSave 也直接返回，免得日志里多一条什么都没变的记录。
+   判等口径在 utils/contacts.js，与后端落库前的判等用同一套字段 */
 const origin = ref(null)
 function snap(f) {
-  return {
-    name: (f.name || '').trim(),
-    address: (f.address || '').trim(),
-    remark: (f.remark || '').trim()
-  }
+  return contactSnapshot(f)
 }
-const dirty = computed(() => {
-  if (!form.id || !origin.value) return true
-  const now = snap(form)
-  return now.name !== origin.value.name
-    || now.address !== origin.value.address
-    || now.remark !== origin.value.remark
-})
+const dirty = computed(() => isContactDirty(form, origin.value))
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 /* 列表请求序号：只认最后一次发出去的结果，早先的回包一律丢弃 */
@@ -201,11 +194,7 @@ async function loadStats() {
   }
   try {
     const rows = await byContact({ ids: ids.join(',') })
-    const map = {}
-    ;(rows || []).forEach((r) => {
-      map[r.contactId] = r
-    })
-    statsMap.value = map
+    statsMap.value = statsMapById(rows)
   } catch (e) {
     statsMap.value = {}
   }
@@ -285,21 +274,12 @@ async function onSave() {
   }
 }
 
-/* 对象不物理删除：日志里引用了对象姓名与地址，删掉就悬空；停用后历史记录照常显示 */
+/* 对象不物理删除：日志里引用了对象姓名与地址，删掉就悬空；停用后历史记录照常显示。
+   确认框文案在 utils/contacts.js，取消由 askConfirm 接住，不留未处理的拒绝 */
 async function onToggleStatus(row, status) {
   const off = status === 0
-  await ElMessageBox.confirm(
-    off
-      ? `确定停用「${row.name}」吗？停用后记账时选不到它，已有的往来记录仍会正常显示，随时可以恢复启用。`
-      : `确定恢复启用「${row.name}」吗？恢复后记账时可以重新选到它。`,
-    off ? '停用对象' : '恢复启用',
-    {
-      type: 'warning',
-      confirmButtonText: off ? '确定停用' : '确定启用',
-      confirmButtonClass: off ? 'el-button--danger' : '',
-      cancelButtonText: '取消'
-    }
-  )
+  const p = contactTogglePrompt(row, status)
+  if (!(await askConfirm(p.message, p.title, p.options))) return
   try {
     await changeContactStatus(row.id, status)
     ElMessage.success(off ? '已停用' : '已启用')

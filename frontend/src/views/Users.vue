@@ -43,8 +43,8 @@
           <el-button
             link
             type="warning"
-            :disabled="row.id === currentUserId"
-            :title="row.id === currentUserId ? selfPwdHint : ''"
+            :disabled="!canResetUserPassword(row, currentUserId)"
+            :title="canResetUserPassword(row, currentUserId) ? '' : selfPwdHint"
             @click="onResetPassword(row)"
           >
             重置密码
@@ -61,8 +61,8 @@
             v-else
             link
             type="danger"
-            :disabled="row.id === currentUserId || isBuiltin(row)"
-            :title="isBuiltin(row) ? '内置管理员不能停用' : (row.id === currentUserId ? '不能停用当前登录账号' : '')"
+            :disabled="!canToggleUser(row, currentUserId)"
+            :title="isBuiltin(row) ? '内置管理员不能停用' : (!canToggleUser(row, currentUserId) ? '不能停用当前登录账号' : '')"
             @click="onToggleStatus(row, 0)"
           >
             停用
@@ -125,15 +125,25 @@
 
 <script setup>
 import { onMounted, onUnmounted, reactive, ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import {
+  BUILTIN_ADMIN,
+  isBuiltinUser as isBuiltin,
+  canToggleUser,
+  canResetUserPassword,
+  roleLockedFor,
+  userSnapshot,
+  isUserDirty,
+  selfPwdHint as selfPwdHintOf,
+  roleText
+} from '../utils/userRules'
+import { askConfirm } from '../utils/confirm'
 import { listUsers, createUser, updateUser, changeUserStatus, resetUserPassword } from '../api/user'
 
 const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
 const currentUserId = currentUser.userId
 
-/* 初始化时自带的管理员，后端也拦着不让改角色、不让停用 */
-const BUILTIN_ADMIN = 'admin'
-const isBuiltin = (row) => !!row && row.username === BUILTIN_ADMIN
+/* 谁能停用、谁能重置、编辑算不算改动的口径都在 utils/userRules.js */
 
 const list = ref([])
 const loading = ref(false)
@@ -143,15 +153,11 @@ const form = reactive({ id: null, username: '', realName: '', role: 'normal' })
 const resetVisible = ref(false)
 const resetInfo = reactive({ mode: 'reset', name: '', username: '', password: '' })
 
-const roleLocked = computed(() => !!form.id && form.username === BUILTIN_ADMIN)
+const roleLocked = computed(() => roleLockedFor(form))
 
 /* 编辑账号时的快照：姓名和角色都没动就不用保存，按钮置灰、请求也不发 */
 const origin = ref(null)
-const dirty = computed(() => {
-  if (!form.id || !origin.value) return true
-  return (form.realName || '').trim() !== origin.value.realName
-    || form.role !== origin.value.role
-})
+const dirty = computed(() => isUserDirty(form, origin.value))
 
 /* 电脑端没有「我的」那一页，改自己的密码在右上角账号菜单里，文案按端区分 */
 const isPhone = ref(window.innerWidth <= 768)
@@ -160,11 +166,7 @@ const onResize = () => {
 }
 onMounted(() => window.addEventListener('resize', onResize))
 onUnmounted(() => window.removeEventListener('resize', onResize))
-const selfPwdHint = computed(() =>
-  isPhone.value ? '本人改密码请到「我的 → 登录密码」' : '本人改密码点右上角账号 →「改密码」'
-)
-
-const roleText = (r) => ({ admin: '管理员', normal: '录入', viewer: '只读' }[r] || r)
+const selfPwdHint = computed(() => selfPwdHintOf(isPhone.value))
 
 async function load() {
   loading.value = true
@@ -226,19 +228,8 @@ async function onSave() {
   }
 }
 
-/* 确认框点「取消」是 reject，这里统一接住：否则会留下一条未处理的 Promise 拒绝，
-   控制台报错、也说不清是操作失败还是用户自己取消。返回 true 才继续往下做 */
-async function askConfirm(message, title, options) {
-  try {
-    await ElMessageBox.confirm(message, title, options)
-    return true
-  } catch (e) {
-    return false
-  }
-}
-
 async function onResetPassword(row) {
-  if (row.id === currentUserId) {
+  if (!canResetUserPassword(row, currentUserId)) {
     ElMessage.info(selfPwdHint.value + '，那里要填原密码')
     return
   }

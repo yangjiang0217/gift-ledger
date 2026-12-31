@@ -249,7 +249,9 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import { voidRowClass, recordTogglePrompt } from '../utils/debts'
+import { askConfirm } from '../utils/confirm'
 import { Search } from '@element-plus/icons-vue'
 import { pageRecords, changeRecordStatus } from '../api/record'
 import { contactOptions, getContact } from '../api/contact'
@@ -424,7 +426,7 @@ function onSaved() {
 
 /* 作废的行整行弱化，一眼能看出是废掉的账 */
 function rowClass({ row }) {
-  return row.status === 0 ? 'row-voided' : ''
+  return voidRowClass(row)
 }
 
 /* 列表由 query 的 deep watch 自动刷新，这里只把页码拨回第一页，避免重复请求 */
@@ -432,23 +434,12 @@ function onVoidedChange() {
   query.pageNum = 1
 }
 
-/* 记录不物理删除：日志里引用了这一笔的对象、事由与金额，删掉就悬空；作废后从统计与导出里去掉，可恢复 */
+/* 记录不物理删除：日志里引用了这一笔的对象、事由与金额，删掉就悬空；作废后从统计与导出里去掉，可恢复。
+   确认文案在 utils/debts.js，取消由 askConfirm 接住 */
 async function onToggleStatus(row, status) {
-  const who = row.contactAddress ? `${row.contactName || '未指定对象'}（${row.contactAddress}）` : row.contactName || '未指定对象'
   const off = status === 0
-  await ElMessageBox.confirm(
-    off
-      ? `确定作废「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」这条记录吗？作废后不计入统计、也不会导出，记录本身仍留着，随时可以恢复。`
-      : `确定恢复「${who} · ${row.recordDate} · ${row.reason || '未填事由'}」吗？恢复后重新计入统计与导出。`,
-    off ? '作废记录' : '恢复记录',
-    {
-      type: 'warning',
-      confirmButtonText: off ? '确定作废' : '确定恢复',
-      // 作废是破坏性动作，确认键给危险色；恢复不是，保持默认
-      confirmButtonClass: off ? 'el-button--danger' : '',
-      cancelButtonText: '取消'
-    }
-  )
+  const p = recordTogglePrompt(row, status)
+  if (!(await askConfirm(p.message, p.title, p.options))) return
   await changeRecordStatus(row.id, status)
   ElMessage.success(off ? '已作废' : '已恢复')
   load()

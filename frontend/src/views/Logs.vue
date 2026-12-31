@@ -53,7 +53,7 @@
 
     <div class="panel log-panel" :class="{ loading }">
       <div v-if="!list.length && !loading" class="empty">
-        {{ hasFilter ? '没有符合条件的记录，换个条件试试' : '还没有操作记录，从现在起每一步都会留痕' }}
+        {{ emptyText }}
       </div>
 
       <div v-for="row in list" :key="row.id" class="log-row" :class="{ failed: row.result === 0 }">
@@ -92,6 +92,17 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listAuthLogs, listLogs } from '../api/log'
 import { clearPageTitle, setPageTitle } from '../utils/pageTitle'
+/* 日志口径全在 utils/logs.js：动作标签与配色、时间拆分、空态文案、标签页说明，
+   这里只把它们接到当前标签与查询条件上 */
+import {
+  actionOptions as actionOptionsOf,
+  actionLabel as actionText,
+  actionTone,
+  logDateText as dateText,
+  logTimeText as timeText,
+  logTabMeta,
+  logEmptyText
+} from '../utils/logs'
 import { logKeyPlaceholder } from '../utils/logSearch'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
 import ListPager from '../components/ListPager.vue'
@@ -116,85 +127,11 @@ const query = reactive({
   action: ''
 })
 
-/* 日志里可能出现过的动作，用来给每行打标签（历史库里还有删除留下的旧日志） */
-const ACTION_LABELS = [
-  { value: 'AUTH_LOGIN', label: '登录成功' },
-  { value: 'AUTH_LOGIN_FAIL', label: '登录失败' },
-  { value: 'AUTH_LOGIN_LOCK', label: '登录锁定' },
-  { value: 'RECORD_CREATE', label: '新增往来' },
-  { value: 'RECORD_UPDATE', label: '修改往来' },
-  { value: 'RECORD_VOID', label: '作废往来' },
-  { value: 'RECORD_RESTORE', label: '恢复往来' },
-  { value: 'RECORD_DELETE', label: '删除往来（旧）' },
-  { value: 'RECORD_EXPORT', label: '导出往来' },
-  { value: 'RECORD_IMPORT', label: '导入往来' },
-  { value: 'CONTACT_CREATE', label: '新增对象' },
-  { value: 'CONTACT_UPDATE', label: '修改对象' },
-  { value: 'CONTACT_DISABLE', label: '停用对象' },
-  { value: 'CONTACT_ENABLE', label: '启用对象' },
-  { value: 'USER_CREATE', label: '新增账号' },
-  { value: 'USER_UPDATE', label: '修改账号' },
-  { value: 'USER_DISABLE', label: '停用账号' },
-  { value: 'USER_ENABLE', label: '启用账号' },
-  { value: 'USER_RESET_PASSWORD', label: '重置密码' },
-  { value: 'PROFILE_UPDATE', label: '改个人信息' },
-  { value: 'PASSWORD_CHANGE', label: '改本人密码' },
-  { value: 'BACKUP_DOWNLOAD', label: '下载备份' },
-  { value: 'SYSTEM_NOTE', label: '系统说明' }
-]
+/* 筛选选项跟标签走：业务标签里不放登录三类，登录标签里只留登录三类 */
+const actionOptions = computed(() => actionOptionsOf(logType.value))
 
-/* 筛选里不再给「删除往来」：往来现在只作废、不删除，这条留着只会误导；
-   旧日志照样能按标签显示。
-   登录类单列一档，只在「登录记录」标签里出现，业务标签不再混进登录流水 */
-const AUTH_CODES = ['AUTH_LOGIN', 'AUTH_LOGIN_FAIL', 'AUTH_LOGIN_LOCK']
-const actionOptions = computed(() => ACTION_LABELS.filter((a) => {
-  if (a.value === 'RECORD_DELETE') return false
-  return logType.value === 'auth' ? AUTH_CODES.includes(a.value) : !AUTH_CODES.includes(a.value)
-}))
-
-/* 空列表分两种：本来就没有日志，还是筛选没命中。文案要分开，不然筛到空会以为日志被清了 */
-const hasFilter = computed(() =>
-  !!(String(query.keyword || '').trim() || query.action || (dateRange.value && dateRange.value.length))
-)
-
-const actionText = (code) => ACTION_LABELS.find((a) => a.value === code)?.label || code || '操作'
-
-/* 动作用颜色分组，扫一眼就知道是哪一类 */
-function actionTone(code) {
-  if (!code) return 'tone-other'
-  if (code === 'AUTH_LOGIN_FAIL') return 'tone-bad'
-  if (code === 'AUTH_LOGIN_LOCK') return 'tone-bad'
-  if (code === 'AUTH_LOGIN') return 'tone-ok'
-  if (code.startsWith('RECORD')) return 'tone-record'
-  if (code.startsWith('CONTACT')) return 'tone-contact'
-  if (code.startsWith('USER')) return 'tone-user'
-  if (code === 'BACKUP_DOWNLOAD') return 'tone-backup'
-  return 'tone-other'
-}
-
-function pad(n) {
-  return String(n).padStart(2, '0')
-}
-
-function parseTime(text) {
-  if (!text) return null
-  // 后端返回 ISO 风格字符串，兼容 "2026-12-25T09:30:00" 与 "2026-12-25 09:30:00"
-  const d = new Date(String(text).replace(' ', 'T'))
-  return Number.isNaN(d.getTime()) ? null : d
-}
-
-function dateText(text) {
-  const d = parseTime(text)
-  if (!d) return text || ''
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-function timeText(text) {
-  const d = parseTime(text)
-  if (!d) return ''
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
-}
-
+/* 空列表分两种：本来就没有日志，还是筛选没命中。文案分开，不然筛到空会以为日志被清了 */
+const emptyText = computed(() => logEmptyText(query, dateRange.value, logType.value))
 async function load() {
   /* 连点查询或快速改条件时会并发请求，晚发先回会让列表显示上一组条件的结果 */
   const seq = ++loadSeq
@@ -236,12 +173,7 @@ function syncTitle() {
 }
 
 /* 手机端说明文字整段被收掉，条数和「不进备份」这层信息挪到标签右侧一行 */
-const tabMeta = computed(() => {
-  const parts = []
-  if (total.value) parts.push(`共 ${total.value} 条`)
-  if (logType.value === 'auth') parts.push('不进备份')
-  return parts.join(' · ')
-})
+const tabMeta = computed(() => logTabMeta(total.value, logType.value))
 
 /*
  * 搜索提示按标签分开写：业务日志靠编号认对象（对象#2、记录#15），

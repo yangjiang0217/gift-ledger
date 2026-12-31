@@ -186,19 +186,27 @@ import { ElMessage } from 'element-plus'
 import { useBackup } from '../composables/useBackup'
 import { updateProfile, changeMyPassword } from '../api/user'
 import { checkPassword, describeViolation, badPositions } from '../utils/passwordPolicy'
+import {
+  isAdminRole,
+  initialOf,
+  avatarIsImage as avatarIsImageFn,
+  avatarPresetOf,
+  roleText as roleTextOf
+} from '../utils/profile'
 
 const router = useRouter()
 const { backuping, backupNow } = useBackup()
 
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const role = computed(() => user.value.role || '')
-const isAdmin = computed(() => role.value === 'admin')
-const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
-const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
+/* 角色能不能写、头像画什么、首字取谁：口径都在 utils/profile.js，与电脑端共用 */
+const isAdmin = computed(() => isAdminRole(role.value))
+const roleText = computed(() => roleTextOf(role.value))
+const initial = computed(() => initialOf(user.value))
 
 const presets = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']
 const currentAvatar = computed(() => user.value.avatar || '')
-const avatarIsImage = computed(() => currentAvatar.value.startsWith('data:image/'))
+const avatarIsImage = computed(() => avatarIsImageFn(currentAvatar.value))
 
 const saving = ref(false)
 const avatarVisible = ref(false)
@@ -212,11 +220,11 @@ const pwdViolations = computed(() => checkPassword(pwdForm.newPassword, user.val
 const pwdBad = computed(() => badPositions(pwdViolations.value))
 const fileInput = ref(null)
 
-const draftIsImage = computed(() => draftAvatar.value.startsWith('data:image/'))
+const draftIsImage = computed(() => avatarIsImageFn(draftAvatar.value))
 const presetSet = new Set(presets)
 /* 只有预置标识才当 class 用，dataURL 太长了不能进 class */
-const currentPreset = computed(() => (presetSet.has(currentAvatar.value) ? currentAvatar.value : ''))
-const draftPresetClass = computed(() => (presetSet.has(draftAvatar.value) ? draftAvatar.value : ''))
+const currentPreset = computed(() => avatarPresetOf(currentAvatar.value, presets))
+const draftPresetClass = computed(() => avatarPresetOf(draftAvatar.value, presets))
 
 function openAvatar() {
   draftAvatar.value = currentAvatar.value || presets[0]
