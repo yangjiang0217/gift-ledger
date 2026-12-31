@@ -2,6 +2,7 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.giftledger.common.ClientIpResolver;
 import com.giftledger.common.LikeSql;
 import com.giftledger.entity.OpLog;
 import com.giftledger.entity.SysUser;
@@ -10,13 +11,10 @@ import com.giftledger.mapper.SysUserMapper;
 import com.giftledger.security.CurrentUser;
 import com.giftledger.security.PermissionGuard;
 import com.giftledger.security.UserContext;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +31,8 @@ public class OpLogService {
     /** 操作编码，前端按这张表映射中文 */
     public static final String AUTH_LOGIN = "AUTH_LOGIN";
     public static final String AUTH_LOGIN_FAIL = "AUTH_LOGIN_FAIL";
+    /** 登录失败过多被锁定：只记进入锁定态的那一次，不跟着每次失败刷屏 */
+    public static final String AUTH_LOGIN_LOCK = "AUTH_LOGIN_LOCK";
     public static final String RECORD_CREATE = "RECORD_CREATE";
     public static final String RECORD_UPDATE = "RECORD_UPDATE";
     public static final String RECORD_DELETE = "RECORD_DELETE";
@@ -112,33 +112,9 @@ public class OpLogService {
         }
     }
 
-    /** 取真实来源IP：nginx 转发后原始IP在 X-Forwarded-For 第一段 */
+    /** 取真实来源IP：统一走 ClientIpResolver，登录限速与日志用同一份口径 */
     private String currentIp() {
-        try {
-            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs == null) {
-                return null;
-            }
-            HttpServletRequest request = attrs.getRequest();
-            String forwarded = request.getHeader("X-Forwarded-For");
-            if (StringUtils.hasText(forwarded)) {
-                String first = forwarded.split(",")[0].trim();
-                if (StringUtils.hasText(first)) {
-                    return cut(first);
-                }
-            }
-            String realIp = request.getHeader("X-Real-IP");
-            if (StringUtils.hasText(realIp)) {
-                return cut(realIp.trim());
-            }
-            return cut(request.getRemoteAddr());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private String cut(String ip) {
-        return ip != null && ip.length() > 64 ? ip.substring(0, 64) : ip;
+        return ClientIpResolver.current();
     }
 
     /** 日志只有管理员能看：里面有全家的操作痕迹 */

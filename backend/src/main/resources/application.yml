@@ -27,6 +27,34 @@ jwt:
   # 长窗口 4 小时：只有真实业务操作才顺延，保活接口不算；到点必须重新登录
   active-window-ms: ${JWT_ACTIVE_WINDOW_MS:14400000}
 
+# 登录限速：账号锁定 + 设备锁定 + 全站递增延迟，三层都不看来源 IP
+# 家用宽带、反代、隧道、运营商基站都会让 IP 变成一群人共用，X-Forwarded-For 还能伪造
+app:
+  login-limit:
+    # 连续失败 5 次锁一次，逐级 3 分钟 → 10 分钟 → 30 分钟，之后一直按 30 分钟
+    account-threshold: 5
+    lock-seconds: 180,600,1800
+    # 账号失败计数的有效窗口：30 分钟内没有新的失败就归零，零散输错不会一路累加（已升到的档位保留）
+    account-window-seconds: 1800
+    # 同一台设备 10 分钟内失败 10 次，拒 10 分钟
+    device-window-seconds: 600
+    device-threshold: 10
+    device-lock-seconds: 600
+    # 全站 10 分钟内失败满 30 次后，每次失败再多等一会儿，阶梯 1/2/4/8/16/32 秒
+    global-window-seconds: 600
+    global-fail-threshold: 30
+    delay-seconds: 1,2,4,8,16,32
+    # 真睡上限：前端登录请求 30 秒超时，睡过头只会显示“网络异常”，所以 32 秒这档改为直接告知等待
+    max-sleep-seconds: 16
+    # 过期计数每 5 分钟清一次
+    sweep-seconds: 300
+    # 账号表与设备表各自的条目上限，防止用随机用户名/设备串把内存灌满
+    max-entries: 20000
+    # 同时真睡的请求数上限，超出的直接 429，避免被并发失败拖满 Tomcat 线程池
+    max-concurrent-delays: 20
+    # 锁定期间被拒的尝试，同一对象最多每 60 秒记一条日志
+    lock-hit-log-seconds: 60
+
 logging:
   level:
     com.giftledger: info

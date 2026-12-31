@@ -16,7 +16,10 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+    public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request,
+                                       @RequestHeader(value = "X-Device-Id", required = false) String deviceId) {
+        // 设备标识只认请求头，不用请求体里的（请求体是登录方自己写的，口径容易走岔）
+        request.setDeviceId(deviceId);
         return Result.ok(authService.login(request));
     }
 

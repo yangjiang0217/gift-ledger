@@ -66,6 +66,11 @@ function tipError(message) {
   ElMessage.error(text)
 }
 
+// 登录接口的报错统一交给登录页显示，拦截器不再另弹一次
+function isLoginRequest(config) {
+  return String(config?.url || '').includes('/auth/login')
+}
+
 // 登录态失效：清掉本地凭证、回登录页，提示用后端的原话（密码已修改、账号已停用等）
 let kickedToken = null
 function kickToLogin(message) {
@@ -102,7 +107,7 @@ request.interceptors.response.use(
     // 后端把业务错误包在 HTTP 200 里，登录态失效也走这条路，必须在这里一并处理
     if (res.code === 401) {
       // 登录接口返回的 401 是「账号或密码不对」，不是登录态失效；照踢人那一套处理会把提示吞掉，交给登录页自己提示
-      if (String(response.config?.url || '').includes('/auth/login')) {
+      if (isLoginRequest(response.config)) {
         return Promise.reject(new Error(res.message || '账号或密码错误'))
       }
       kickToLogin(res.message)
@@ -116,15 +121,27 @@ request.interceptors.response.use(
       if (router.currentRoute.value.path !== '/first-change') router.replace('/first-change')
       return Promise.reject(new Error(res.message))
     }
+    // 登录接口的其余业务错误（被限速、密码含非法字符）同理由登录页自己提示：两处都弹会出来两条一样的
+    if (isLoginRequest(response.config)) {
+      return Promise.reject(new Error(res.message || '登录失败'))
+    }
     // 静默请求（如保活）只在 401 时走踢人，其余错误不打扰用户
     if (!response.config?.silent) tipError(res.message || '操作失败')
     return Promise.reject(new Error(res.message || '操作失败'))
   },
   (error) => {
+    const config = error.config
+    if (isLoginRequest(config)) {
+      // 登录页的兜底提示：网络断开、超时这类 axios 自己的英文报错换成中文，具体文案交给登录页弹
+      const text =
+        error.response?.data?.message ||
+        (error.code === 'ECONNABORTED' ? '登录超时，请稍后再试' : '网络异常，请稍后再试')
+      return Promise.reject(new Error(text))
+    }
     const status = error.response?.status
     if (status === 401) {
       kickToLogin(error.response?.data?.message)
-    } else if (!error.config?.silent) {
+    } else if (!config?.silent) {
       tipError(error.response?.data?.message || '网络异常，请稍后再试')
     }
     return Promise.reject(error)
