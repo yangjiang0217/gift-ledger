@@ -2,3 +2,5 @@
 .dist/
 .shots/
 .profile/
+test-results/
+playwright-report/

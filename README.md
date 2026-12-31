@@ -90,16 +90,19 @@ docker compose logs backend | grep 初始密码
 
 | 改动落在哪 | 用例写在哪 | 怎么跑 |
 |---|---|---|
-| 接口、服务端行为、落库与日志、备份与导入导出校验 | `backend/src/test/java/com/giftledger/**`（JUnit 5，`@SpringBootTest` 或纯单测） | `cd backend && mvn -o test` |
-| 界面、交互、布局、前端校验与提示 | `frontend/tests/e2e/cases/*.mjs`（演示数据 + headless Chrome） | `cd frontend && npm run e2e` |
+| 接口、服务端行为、落库与日志、备份与导入导出校验 | `backend/src/test/java/com/giftledger/**`（JUnit 5：纯单测，或 `MockMvcBuilders.standaloneSetup` 起的接口契约测试） | `cd backend && mvn -o test` |
+| 界面、交互、布局、前端校验与提示 | `frontend/tests/e2e/browser/*.spec.ts`（Playwright + 演示数据） | `cd frontend && npm run e2e` |
 
 **提交前必须两套都绿**：后端 `cd backend && mvn -o test`、前端 `cd frontend && npm run e2e`；没跑或跑红都不提交，用例跟着代码一起进这次提交。
 
-前端用例的写法：一个文件一条用例，`frontend/tests/e2e/cases/` 下放，文件头注释写清**原来错在哪、期望什么**，让人一眼看出这条用例为什么存在；`run.mjs` 会自动构建演示包、起静态服务、登录演示账号再依次跑，`--only <关键字>` 只跑匹配的，失败会把截图留在 `frontend/tests/e2e/.shots/`。用例要求「去掉修复就必挂」：改完之后把修复回退一次，确认用例真的红了，再改回来。
+接口契约测试走 `MockMvcBuilders.standaloneSetup(new XxxController(mock(Service)))` 再加 `.setControllerAdvice(new GlobalExceptionHandler())`：不起 Spring 容器、不连数据库，起得快，专门盯对外口径——失败一律 **HTTP 200 + 响应体业务码**、字段校验给人话、路径与查询参数类型不对不落到「系统繁忙」。
+
+前端用例的写法：一个文件一条用例，放 `frontend/tests/e2e/browser/`，标题和文件头注释写清**原来错在哪、期望什么**，让人一眼看出这条用例为什么存在。`npm run e2e` 由 `playwright.config.ts` 拉起 `tests/e2e/lib/serve.mjs`（先构建 `VITE_DEMO=1` 演示包再静态托管），每个用例是独立浏览器上下文、`localStorage` 不串；`npm run e2e -- -g 关键字` 只跑匹配的，失败留 trace 与截图，`npm run e2e:report` 看 HTML 报告。每个用例先用 `loginAs(page, '账号')` 登录（演示账号：`admin`、`zhidu`）。用例要求「去掉修复就必挂」：改完之后把修复回退一次，确认用例真的红了，再改回来。
 
 当前覆盖（新增功能时按这张表对齐，别只补一半）：
 
-- 后端：口令策略与随机口令、登录限速与锁定、JWT 窗口与换发、角色权限、LIKE 转义、来源 IP、对象增改与同名校验、记录校验与字段级日志、借还轧账与排序、账号维护与重置密码、备份包内容、自动留档的变化判定。
+- 后端：口令策略与随机口令、登录限速与锁定、JWT 窗口与换发、角色权限、LIKE 转义、来源 IP、对象增改与同名校验、记录校验与字段级日志、借还轧账与排序、账号维护与重置密码、备份包内容、自动留档的变化判定；接口契约（登录失败/锁定/缺字段、记录分页与日期严格解析、路径参数类型、缺参数、业务码透传、日志两接口各查各表、账号列表不外带密码凭证）。
+- 前端 e2e：日志两标签各管各的、手机端无翻页条不被底栏压住、编辑无改动时保存置灰、作废后默认隐藏・勾选可查・可恢复、借还余额与对象排序、登录失败原地提示、只读账号看不到写入口（菜单/记账/编辑作废/导入）、手机底栏中间记账按钮按角色出现。
 - 前端 e2e：日志两标签各管各的、手机端无翻页条不被底栏压住、编辑无改动时保存置灰、作废后默认隐藏・勾选可查・可恢复、借还余额与对象排序、登录失败原地提示、只读账号看不到写入口（菜单/记账/编辑作废/导入）、手机底栏中间记账按钮按角色出现。
 
 取列表里的行内按钮、单元格文字时，选择器要落在 `.el-table__body` 里：Element Plus 还有一份 `.hidden-columns` 的测量用副本，里面同样有「编辑」「作废」这些按钮，但那批节点没有行数据，点到它等于点到空对象（曾因此把编辑弹窗当成了「记一笔」）。
