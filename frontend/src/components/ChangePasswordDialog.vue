@@ -113,6 +113,12 @@ async function save() {
     const res = await changeMyPassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
     // 改完密码后端会把别处的会话全部踢掉，这一处用换发的新 token 继续用
     if (res && res.token) localStorage.setItem('token', res.token)
+    // 首登/被重置后改的，这里把标记清掉，避免守卫下次又把人挡回改密码页
+    const profile = JSON.parse(localStorage.getItem('user') || '{}')
+    if (profile.mustChangePwd) {
+      profile.mustChangePwd = false
+      localStorage.setItem('user', JSON.stringify(profile))
+    }
     close(false)
     ElMessage.success('密码已修改，其它登录的设备已下线')
   } finally {

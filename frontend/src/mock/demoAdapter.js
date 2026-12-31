@@ -856,7 +856,9 @@ function handle(config) {
       username: u.username,
       realName: u.realName,
       role: u.role,
-      avatar: u.avatar || ''
+      avatar: u.avatar || '',
+      /* 演示实例的示例账号固定，不做首登改密，否则每次清缓存都进不去 */
+      mustChangePwd: false
     })
   }
   if (url === '/auth/me' && method === 'get') {
@@ -864,7 +866,7 @@ function handle(config) {
     const me = db.users.find((x) => x.id === user.userId)
     if (!me) return fail(401, '账号不存在')
     if (me.status === 0) return fail(403, '账号已停用，请联系管理员')
-    return ok({ userId: me.id, username: me.username, realName: me.realName, role: me.role, avatar: me.avatar || '' })
+    return ok({ userId: me.id, username: me.username, realName: me.realName, role: me.role, avatar: me.avatar || '', mustChangePwd: false })
   }
   // 保活：演示实例没有服务端会话，直接应答，不弹多余提示
   if (url === '/auth/keepalive' && method === 'get') {

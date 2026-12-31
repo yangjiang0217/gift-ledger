@@ -43,6 +43,13 @@ public class SysUser {
     /** 密码版本号：改密码或被管理员重置时 +1，旧 token 里的版本号一对不上就失效 */
     private Integer pwdVersion;
 
+    /**
+     * 是否必须先改密码：1 必须改 / 0 正常。
+     * 初始化管理员、新建账号、被管理员重置密码时置 1，本人改完密码清零；
+     * 置 1 期间除改密码与查自己资料以外的接口一律拒绝。
+     */
+    private Integer mustChangePwd;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

@@ -107,14 +107,14 @@
     <el-dialog v-if="resetVisible" v-model="resetVisible" :title="resetInfo.mode === 'create' ? '账号已建好' : '新的登录密码'" width="420px">
       <p class="reset-lead">
         <template v-if="resetInfo.mode === 'create'">
-          「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码由系统生成，登录后请先改掉。
+          「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码由系统生成，登录后必须先改掉。
         </template>
         <template v-else>
           「{{ resetInfo.name }}（{{ resetInfo.username }}）」的密码已重置，旧密码立刻作废。
         </template>
       </p>
       <div class="reset-pwd num">{{ resetInfo.password }}</div>
-      <p class="reset-note">系统随机生成，只显示这一次。请当面或私下发给本人，登录后到「我的」里改掉。</p>
+      <p class="reset-note">系统随机生成，只显示这一次。请当面或私下发给本人：本人登录后只能先改成自己的密码，改完才进得去账本。</p>
       <template #footer>
         <el-button @click="resetVisible = false">关闭</el-button>
         <el-button type="primary" @click="copyPassword">复制密码</el-button>
@@ -216,7 +216,7 @@ async function onResetPassword(row) {
     return
   }
   await ElMessageBox.confirm(
-    `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废；这个账号正在登录的设备也会被踢下线。`,
+    `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废；这个账号正在登录的设备也会被踢下线，本人下次登录必须先改成自己的密码。`,
     '重置密码',
     { type: 'warning', confirmButtonText: '确定重置', cancelButtonText: '取消' }
   )

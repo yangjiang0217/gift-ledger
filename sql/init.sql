@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS sys_user (
   avatar        TEXT         COMMENT '头像：预置头像标识（如 g1）或自定义图片的 dataURL，空表示用姓名首字',
   pwd_version   INT          NOT NULL DEFAULT 0
                 COMMENT '密码版本号：改密码或被管理员重置时 +1，之前签发的 token 立刻失效',
+  must_change_pwd TINYINT    NOT NULL DEFAULT 0
+                COMMENT '是否必须先改密码：1 必须改 / 0 正常。初始管理员、新建账号、被重置密码后置 1',
   created_at    DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户表';

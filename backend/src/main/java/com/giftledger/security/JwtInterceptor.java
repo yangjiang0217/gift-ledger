@@ -12,6 +12,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.util.Set;
+
 /**
  * JWT 鉴权拦截器：校验 token，解析后写入当前用户上下文
  */
@@ -24,6 +26,15 @@ public class JwtInterceptor implements HandlerInterceptor {
 
     /** 保活接口：只顺延 10 分钟短窗口，不算一次业务操作，不延长长窗口 */
     public static final String KEEPALIVE_PATH = "/api/auth/keepalive";
+
+    /**
+     * 「必须先改密码」期间还放行的接口：查自己是谁（前端要拿姓名做校验）、改密码本身、保活。
+     * 其余业务接口一律拒，否则一个初始随机口令就能把礼簿翻个遍。
+     */
+    private static final Set<String> MUST_CHANGE_ALLOWED = Set.of(
+            "/api/auth/me",
+            KEEPALIVE_PATH,
+            "/api/users/me/password");
 
     private final JwtUtil jwtUtil;
     private final SysUserMapper sysUserMapper;
@@ -52,6 +63,11 @@ public class JwtInterceptor implements HandlerInterceptor {
             Integer tokenVersion = claims.get("pv", Integer.class);
             if ((tokenVersion == null ? 0 : tokenVersion) != curVersion) {
                 throw new BizException(401, "密码已修改，请重新登录");
+            }
+            // 首登必须改密：初始口令、管理员重置的口令都只允许用来改密码，别的接口一概不放行
+            if (user.getMustChangePwd() != null && user.getMustChangePwd() == 1
+                    && !MUST_CHANGE_ALLOWED.contains(request.getRequestURI())) {
+                throw new BizException(403, "首次登录请先修改密码");
             }
             // 滑动续期：快到期了就换一个新的，放在响应头里让前端替换
             //

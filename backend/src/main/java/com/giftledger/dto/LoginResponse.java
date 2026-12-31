@@ -14,4 +14,6 @@ public class LoginResponse {
     private String realName;
     private String role;
     private String avatar;
+    /** 登录后是否必须先改密码：初始口令、管理员重置的口令为 true，前端据此直接跳到改密码页 */
+    private Boolean mustChangePwd;
 }

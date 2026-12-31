@@ -108,6 +108,14 @@ request.interceptors.response.use(
       kickToLogin(res.message)
       return Promise.reject(new Error(res.message || '登录状态已失效'))
     }
+    // 首登必须改密：后端会拒掉除改密码以外的接口，前端把标记补上并送到改密码页
+    if (res.code === 403 && String(res.message || '').includes('先修改密码')) {
+      const profile = JSON.parse(localStorage.getItem('user') || '{}')
+      profile.mustChangePwd = true
+      localStorage.setItem('user', JSON.stringify(profile))
+      if (router.currentRoute.value.path !== '/first-change') router.replace('/first-change')
+      return Promise.reject(new Error(res.message))
+    }
     // 静默请求（如保活）只在 401 时走踢人，其余错误不打扰用户
     if (!response.config?.silent) tipError(res.message || '操作失败')
     return Promise.reject(new Error(res.message || '操作失败'))

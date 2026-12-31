@@ -2,6 +2,7 @@ package com.giftledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.giftledger.common.BizException;
+import com.giftledger.common.PasswordGenerator;
 import com.giftledger.common.PasswordPolicy;
 import com.giftledger.common.PasswordPolicyException;
 import com.giftledger.dto.ChangePasswordRequest;
@@ -17,7 +18,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,14 +31,6 @@ public class SysUserService {
     private final PasswordEncoder passwordEncoder;
     private final OpLogService opLogService;
     private final JwtUtil jwtUtil;
-
-    /** 随机密码用的字符集：去掉 0O1lI 这类容易看错的 */
-    private static final String PWD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final SecureRandom RANDOM = new SecureRandom();
-    /** 随机密码长度：16 位，家人手抄一次即可，同时远超 12 位下限 */
-    private static final int RESET_PWD_LENGTH = 16;
-    /** 生成随机密码时最多重试次数，防止策略与字符集互相打脸导致死循环 */
-    private static final int RANDOM_MAX_TRIES = 200;
 
     /** 初始化时内置的管理员账号，改角色或停用会把自己锁在门外，一律不许动 */
     private static final String BUILTIN_ADMIN = "admin";
@@ -91,9 +83,11 @@ public class SysUserService {
         user.setPasswordHash(passwordEncoder.encode(plain));
         user.setRealName(realName);
         user.setRole(req.getRole());
+        // 系统给的口令只能用来首次登录，本人改完自己的密码才算数
+        user.setMustChangePwd(1);
         sysUserMapper.insert(user);
         opLogService.record(OpLogService.USER_CREATE, "USER", user.getId(),
-                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "），初始密码由系统生成");
+                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "），初始密码由系统生成，本人首次登录须改密码");
         return plain;
     }
 
@@ -209,6 +203,8 @@ public class SysUserService {
         }
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
         user.setPwdVersion(nextPwdVersion(user.getPwdVersion()));
+        // 改完自己的密码就把「必须先改密码」的标记清掉，接下来可以正常用
+        user.setMustChangePwd(0);
         sysUserMapper.updateById(user);
         // 只记“改过密码”，绝不留明文
         opLogService.record(OpLogService.PASSWORD_CHANGE, "USER", user.getId(),
@@ -233,10 +229,12 @@ public class SysUserService {
         exist.setPasswordHash(passwordEncoder.encode(plain));
         // 被重置的人，之前登录的会话全部作废，得用新密码重新登录
         exist.setPwdVersion(nextPwdVersion(exist.getPwdVersion()));
+        // 重置出来的是系统随机口令，本人得先改成自己的密码才能用
+        exist.setMustChangePwd(1);
         sysUserMapper.updateById(exist);
         // 随机密码本身不进日志，只记给谁重置过
         opLogService.record(OpLogService.USER_RESET_PASSWORD, "USER", exist.getId(),
-                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "），已登录会话下线");
+                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "），已登录会话下线，本人首次登录须改密码");
         return plain;
     }
 
@@ -245,23 +243,9 @@ public class SysUserService {
         return (current == null ? 0 : current) + 1;
     }
 
-    /** 16 位随机密码，保证大小写字母与数字各至少一个，并且必须能通过口令策略 */
+    /** 16 位随机密码，必须能通过口令策略；生成规则统一在 PasswordGenerator 里 */
     private String randomPassword() {
-        for (int tryIndex = 0; tryIndex < RANDOM_MAX_TRIES; tryIndex++) {
-            StringBuilder sb = new StringBuilder(RESET_PWD_LENGTH);
-            for (int i = 0; i < RESET_PWD_LENGTH; i++) {
-                sb.append(PWD_CHARS.charAt(RANDOM.nextInt(PWD_CHARS.length())));
-            }
-            String pwd = sb.toString();
-            boolean hasLower = pwd.chars().anyMatch(Character::isLowerCase);
-            boolean hasUpper = pwd.chars().anyMatch(Character::isUpperCase);
-            boolean hasDigit = pwd.chars().anyMatch(Character::isDigit);
-            // 随机串也可能偶然撞上 abc、qwe、111 这类模式，交给策略过一遍，不合规就重来
-            if (hasLower && hasUpper && hasDigit && PasswordPolicy.passes(pwd, null, null)) {
-                return pwd;
-            }
-        }
-        throw new BizException("随机密码生成失败，请重试");
+        return PasswordGenerator.random();
     }
 
     /**

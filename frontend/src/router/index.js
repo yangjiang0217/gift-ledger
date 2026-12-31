@@ -2,6 +2,13 @@ import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router
 
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { title: '登录' } },
+  /* 首登改密：只有一个表单，不挂在 Layout 下，改完之前别的地方都进不去 */
+  {
+    path: '/first-change',
+    name: 'FirstChange',
+    component: () => import('../views/FirstChangePassword.vue'),
+    meta: { title: '首次登录改密码' }
+  },
   {
     path: '/',
     component: () => import('../views/Layout.vue'),
@@ -38,10 +45,14 @@ router.beforeEach((to) => {
     return to.fullPath === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.path === '/login' && token) return '/'
+  // 首登必须改密：标记还在就只能待在改密码页，地址栏敲别的也送回这里
+  const me = JSON.parse(localStorage.getItem('user') || '{}')
+  const mustChange = me.mustChangePwd === true
+  if (mustChange && to.path !== '/first-change') return '/first-change'
+  if (!mustChange && to.path === '/first-change') return '/stats'
   // 操作日志与用户管理只有管理员能进，非管理员直接敲地址栏也回主页
   if (to.path === '/logs' || to.path === '/users') {
-    const user = JSON.parse(localStorage.getItem('user') || '{}')
-    if (user.role !== 'admin') return '/stats'
+    if (me.role !== 'admin') return '/stats'
   }
   return true
 })

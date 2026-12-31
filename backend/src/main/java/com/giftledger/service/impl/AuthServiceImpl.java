@@ -59,6 +59,8 @@ public class AuthServiceImpl implements AuthService {
         resp.setRealName(user.getRealName());
         resp.setRole(user.getRole());
         resp.setAvatar(user.getAvatar());
+        // 首登必须改密：前端拿到这个标记直接跳改密码页，别让人先看到账本
+        resp.setMustChangePwd(isMustChangePwd(user));
         opLogService.recordAs(user.getId(), user.getUsername(), OpLogService.AUTH_LOGIN, "AUTH",
                 user.getId(), "登录成功", OpLogService.OK);
         return resp;
@@ -83,6 +85,12 @@ public class AuthServiceImpl implements AuthService {
         resp.setRealName(user.getRealName());
         resp.setRole(user.getRole());
         resp.setAvatar(user.getAvatar());
+        resp.setMustChangePwd(isMustChangePwd(user));
         return resp;
+    }
+
+    /** 库里是 tinyint，对外统一成布尔，前端不用记 1/0 的口径 */
+    private boolean isMustChangePwd(SysUser user) {
+        return user.getMustChangePwd() != null && user.getMustChangePwd() == 1;
     }
 }

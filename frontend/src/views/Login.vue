@@ -120,6 +120,11 @@ async function onLogin() {
     const { token, ...profile } = data
     localStorage.setItem('token', token)
     localStorage.setItem('user', JSON.stringify(profile))
+    // 初始口令或被重置的口令：只能用来改密码，直接送到改密码页，不让人先看到账本
+    if (profile.mustChangePwd) {
+      router.replace('/first-change')
+      return
+    }
     /* 登录前想去哪就回哪；只认站内以单个斜杠开头的路径，防止被拼上外部地址 */
     const back = route.query.redirect
     const safe = typeof back === 'string' && back.startsWith('/') && !back.startsWith('//') ? back : '/'
