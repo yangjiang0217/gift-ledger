@@ -122,8 +122,32 @@ function createPage(wsUrl) {
 }
 
 // 演示模式登录：点一个演示账号（默认第一个，即管理员），再点「登录」
+// 页面首屏渲染快慢不一，这里轮询等元素出现，不用固定等待时间，省得偶发「没有演示账号列表」
+export async function waitFor(page, expression, { timeout = 12000, step = 200 } = {}) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    if (await page.ev(expression)) return true
+    await sleep(step)
+  }
+  return false
+}
+
+const currentUser = (page) =>
+  page.ev(`(() => { try { return JSON.parse(localStorage.getItem('user') || '{}').username || '' } catch (e) { return '' } })()`)
+
 export async function loginDemo(page, baseUrl, { account = 'admin' } = {}) {
-  await page.goto(`${baseUrl}/#/login`)
+  await page.goto(`${baseUrl}/#/login`, 600)
+  let ready = await waitFor(page, `!!document.querySelector('.demo-row, .shell, .app')`)
+  if (!ready) throw new Error('登录页等了 12 秒还没渲染出来，演示构建可能没生效')
+
+  // 上一个用例可能停在别的账号上（同一个浏览器配置共用 localStorage），先退干净再按要求的账号登
+  if ((await currentUser(page)) !== account) {
+    await page.ev(`localStorage.removeItem('token'); localStorage.removeItem('user')`)
+    await page.goto(`${baseUrl}/#/login`, 600)
+    ready = await waitFor(page, `!!document.querySelector('.demo-row, .shell, .app')`)
+    if (!ready) throw new Error('退出登录后登录页没渲染出来')
+  }
+
   const clicked = await page.ev(`(() => {
     const rows = [...document.querySelectorAll('.demo-row')]
     if (!rows.length) return 'no-row'
@@ -131,12 +155,14 @@ export async function loginDemo(page, baseUrl, { account = 'admin' } = {}) {
     row.click(); return row.textContent.trim().slice(0, 20)
   })()`)
   if (clicked === 'no-row') {
-    // 上一个用例已经登录过（localStorage 同一个浏览器配置），登录页会直接跳走
-    const loggedIn = await page.ev(`!!document.querySelector('.app-main, .app')`)
-    if (loggedIn) return
-    throw new Error('登录页没有演示账号列表，演示构建可能没生效')
+    // 已经是这个账号登录着，登录页会直接跳走
+    const loggedIn = await page.ev(`!!document.querySelector('.shell, .app')`)
+    if (loggedIn && (await currentUser(page)) === account) return
+    throw new Error(`登录页没有演示账号列表，或当前账号不是 ${account}`)
   }
   await sleep(500)
   await page.ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录').click()`)
-  await sleep(2500)
+  const entered = await waitFor(page, `!!document.querySelector('.shell, .app')`, { timeout: 12000 })
+  if (!entered) throw new Error('点了登录 12 秒还没进到账本外壳')
+  await sleep(800)
 }
