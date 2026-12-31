@@ -51,7 +51,7 @@
               </button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item disabled>{{ roleText }} · {{ user.username }}</el-dropdown-item>
+                  <el-dropdown-item disabled>{{ roleLabel }} · {{ user.username }}</el-dropdown-item>
                   <!-- 自己改密码的入口：电脑端没有「我的」那一页，放在账号菜单里 -->
                   <el-dropdown-item command="password" divided>改密码</el-dropdown-item>
                   <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
@@ -168,9 +168,10 @@ import {
   isTabPagePath,
   isFillPagePath,
   defaultRecordKind,
-  splitTabs,
-  roleText as roleTextOf
+  splitTabs
 } from '../utils/profile'
+/* 角色文案与用户管理页共用一份，别在这里另抄一张表 */
+import { roleText } from '../utils/userRules'
 
 const route = useRoute()
 const router = useRouter()
@@ -182,7 +183,8 @@ const role = computed(() => user.value.role || '')
 const isAdmin = computed(() => isAdminRole(role.value))
 /* 只读（viewer）只能看：不出现记账入口 */
 const canWrite = computed(() => canWriteRole(role.value))
-const roleText = computed(() => roleTextOf(role.value))
+/* 模板里用的是 roleLabel，别和 utils 里同名的 roleText 搅在一起 */
+const roleLabel = computed(() => roleText(role.value))
 const activeMenu = computed(() => route.path)
 /* 顶栏左侧的栏目名：与各页正文里原来那行大标题同字，正文里就不再重复 */
 /* 页面内部有子标签时（日志页）会覆盖成当前子标签名，离开页面自动清掉 */

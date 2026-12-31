@@ -15,7 +15,7 @@
       <div class="who">
         <h2>{{ user.realName || user.username }}</h2>
         <p>
-          <span class="chip" :class="role">{{ roleText }}</span>
+          <span class="chip" :class="role">{{ roleLabel }}</span>
           <span class="account num">{{ user.username }}</span>
         </p>
       </div>
@@ -190,9 +190,10 @@ import {
   isAdminRole,
   initialOf,
   avatarIsImage as avatarIsImageFn,
-  avatarPresetOf,
-  roleText as roleTextOf
+  avatarPresetOf
 } from '../utils/profile'
+/* 角色文案与用户管理页共用一份，别在这里另抄一张表 */
+import { roleText } from '../utils/userRules'
 
 const router = useRouter()
 const { backuping, backupNow } = useBackup()
@@ -201,7 +202,8 @@ const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const role = computed(() => user.value.role || '')
 /* 角色能不能写、头像画什么、首字取谁：口径都在 utils/profile.js，与电脑端共用 */
 const isAdmin = computed(() => isAdminRole(role.value))
-const roleText = computed(() => roleTextOf(role.value))
+/* 模板里用的是 roleLabel，别和 utils 里同名的 roleText 搅在一起 */
+const roleLabel = computed(() => roleText(role.value))
 const initial = computed(() => initialOf(user.value))
 
 const presets = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8']
