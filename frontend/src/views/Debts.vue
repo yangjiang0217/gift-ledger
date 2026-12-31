@@ -251,6 +251,7 @@ import { Search } from '@element-plus/icons-vue'
 import { pageDebts, debtSummary, changeRecordStatus } from '../api/record'
 import { contactOptions } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
+import { money, netText, signOf } from '../utils/format'
 import RecordDialog from '../components/RecordDialog.vue'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
 import ListPager from '../components/ListPager.vue'
@@ -353,22 +354,6 @@ const TYPE_LABEL = { lend: '借出', collect: '收回', borrow: '借入', repay:
 
 function debtLabel(sub) {
   return TYPE_LABEL[sub] || '借还'
-}
-
-/* 借出/借入是钱出去、账上多一笔；收回/偿还反过来，符号写在金额前面对得上账 */
-function signOf(sub) {
-  return sub === 'lend' || sub === 'borrow' ? '+' : '−'
-}
-
-function money(v) {
-  return Number(v || 0).toFixed(2)
-}
-
-function netText(v) {
-  const n = Number(v || 0)
-  if (n === 0) return '¥0.00'
-  // 负号用与统计页同一个减号（−），别一个页面 − 一个页面 -，并排看会以为是两种写法
-  return (n > 0 ? '' : '−') + '¥' + Math.abs(n).toFixed(2)
 }
 
 function contactLabel(c) {

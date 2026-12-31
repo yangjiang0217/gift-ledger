@@ -117,7 +117,7 @@
         <el-table-column label="金额" :width="compact ? 108 : 118" align="right">
           <template #default="{ row }">
             <span class="amount num" :class="row.direction === '收到' ? 'in' : 'out'">
-              {{ row.amount != null ? '¥' + Number(row.amount).toFixed(2) : '—' }}
+              {{ amountText(row.amount) }}
             </span>
           </template>
         </el-table-column>
@@ -172,7 +172,7 @@
               </span>
             </span>
             <span class="amount num" :class="row.direction === '收到' ? 'in' : 'out'">
-              {{ row.amount != null ? '¥' + Number(row.amount).toFixed(2) : '—' }}
+              {{ amountText(row.amount) }}
             </span>
           </div>
           <div class="m-meta">
@@ -254,6 +254,7 @@ import { Search } from '@element-plus/icons-vue'
 import { pageRecords, changeRecordStatus } from '../api/record'
 import { contactOptions, getContact } from '../api/contact'
 import { exportRecords, saveBlob } from '../api/backup'
+import { amountText } from '../utils/format'
 /* 记账弹窗抽成公共组件：记录页用，手机中间按钮也用它，随时能记 */
 import RecordDialog from '../components/RecordDialog.vue'
 import RecordRangeCheck from '../components/RecordRangeCheck.vue'

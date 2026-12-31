@@ -101,6 +101,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { recordRange } from '../api/record'
+import { money, netText as netTextOf } from '../utils/format'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -140,11 +141,7 @@ const net = computed(() => Number(data.inSum || 0) - Number(data.outSum || 0))
 const netTone = computed(() => (net.value < 0 ? 'out' : net.value > 0 ? 'in' : ''))
 
 /* 负数写成 −¥310.00 而不是 ¥−310.00；减号与统计页、借还页保持一致 */
-const netText = computed(() => `${net.value < 0 ? '−' : ''}¥${money(Math.abs(net.value))}`)
-
-function money(v) {
-  return Number(v || 0).toFixed(2)
-}
+const netText = computed(() => netTextOf(net.value))
 
 /* 段长单独存：翻到最后一段被裁短了（如 7–8），回退时仍按原段长走，不会越退越短 */
 const pageSpan = ref(20)

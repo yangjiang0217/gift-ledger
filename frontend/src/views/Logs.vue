@@ -92,6 +92,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listAuthLogs, listLogs } from '../api/log'
 import { clearPageTitle, setPageTitle } from '../utils/pageTitle'
+import { logKeyPlaceholder } from '../utils/logSearch'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
 import ListPager from '../components/ListPager.vue'
 
@@ -246,10 +247,7 @@ const tabMeta = computed(() => {
  * 搜索提示按标签分开写：业务日志靠编号认对象（对象#2、记录#15），
  * 登录日志里只有账号和 IP；两边都对应后端真正参与匹配的字段，别写成立不了的承诺。
  */
-const keyPlaceholder = computed(() => {
-  if (logType.value === 'auth') return isPhone.value ? '搜账号/姓名/IP' : '搜账号、姓名或 IP'
-  return isPhone.value ? '搜编号/姓名/详情' : '搜编号、姓名或详情'
-})
+const keyPlaceholder = computed(() => logKeyPlaceholder(logType.value, isPhone.value))
 
 onMounted(() => {
   load()

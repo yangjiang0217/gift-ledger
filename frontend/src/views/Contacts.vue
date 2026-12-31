@@ -127,6 +127,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { pageContacts, createContact, updateContact, changeContactStatus } from '../api/contact'
 import { byContact } from '../api/stats'
+import { money as fmt } from '../utils/format'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
 import ListPager from '../components/ListPager.vue'
 
@@ -169,10 +170,6 @@ const dirty = computed(() => {
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 /* 列表请求序号：只认最后一次发出去的结果，早先的回包一律丢弃 */
 let loadSeq = 0
-
-function fmt(v) {
-  return Number(v || 0).toFixed(2)
-}
 
 async function load() {
   /* 快速连打关键字时会发出多个请求，晚发的先回、先发的后回就会把列表刷成上一次的结果；

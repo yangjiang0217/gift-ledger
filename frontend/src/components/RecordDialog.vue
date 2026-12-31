@@ -190,6 +190,7 @@ import { computed, reactive, ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createRecord, updateRecord } from '../api/record'
 import { contactOptions, createContact, getContact } from '../api/contact'
+import { isRecordDirty, recordSnapshot } from '../utils/recordForm'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -266,27 +267,9 @@ const dialogTitle = computed(() =>
 )
 
 /* 打开编辑时表单一模一样的快照：用它判断"到底改没改"，没改就把保存按钮置灰，
-   免得点一次保存、后端什么也没变、日志里却多一条 */
+   免得点一次保存、后端什么也没变、日志里却多一条。比对规则见 utils/recordForm.js */
 const origin = ref(null)
-function snapshot() {
-  return {
-    contactId: form.contactId == null ? '' : String(form.contactId),
-    recordDate: form.recordDate || '',
-    debtSubType: form.debtSubType || '',
-    direction: form.direction || '',
-    reason: (form.reason || '').trim(),
-    giftCategory: (form.giftCategory || '').trim(),
-    // 金额按数值比："700" 与 "700.00" 是同一次金额，不该算改动
-    amount: form.amount == null || form.amount === '' ? '' : String(Number(form.amount)),
-    giftContent: (form.giftContent || '').trim(),
-    remark: (form.remark || '').trim()
-  }
-}
-const dirty = computed(() => {
-  if (!form.id || !origin.value) return true
-  const now = snapshot()
-  return Object.keys(origin.value).some((k) => now[k] !== origin.value[k])
-})
+const dirty = computed(() => isRecordDirty(form, origin.value))
 
 function debtLabel(sub) {
   const t = debtTypes.find((x) => x.value === sub)
@@ -385,7 +368,7 @@ function onOpen() {
   }
   sessionCount.value = 0
   // 表单填好后立刻留一份快照，供保存按钮判断有没有真改动
-  origin.value = form.id ? snapshot() : null
+  origin.value = form.id ? recordSnapshot(form) : null
 }
 
 /* 新建时若已经指到某个对象（对象页点「记一笔」），按 id 只取这一位 */

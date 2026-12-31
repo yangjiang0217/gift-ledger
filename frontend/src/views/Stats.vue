@@ -183,6 +183,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { overview as fetchOverview, byContact, byYear, byReason, byCategory } from '../api/stats'
 import { contactOptions as fetchContactOptions } from '../api/contact'
+import { money as fmt, percent as pct, shortMoney as fmtShort } from '../utils/format'
 
 const loading = ref(false)
 const overview = ref({ totalCount: 0, totalIn: 0, totalOut: 0, unknownAmountCount: 0 })
@@ -270,21 +271,6 @@ const reasonMax = computed(() =>
 const yearMax = computed(() =>
   Math.max(1, ...yearStats.value.map((r) => Math.max(Number(r.totalIn || 0), Number(r.totalOut || 0))))
 )
-
-function fmt(v) {
-  return v == null ? '0.00' : Number(v).toFixed(2)
-}
-
-function fmtShort(v) {
-  const n = Number(v || 0)
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toFixed(0)
-}
-
-function pct(v, max) {
-  const n = Number(v || 0)
-  if (!n) return '0%'
-  return `${Math.max(8, Math.round((n / max) * 100))}%`
-}
 
 /* 数字滚动：数据到位时从 0 涨到目标值，避免页面“跳”一下 */
 function useCountUp(source, duration = 720) {
