@@ -1,10 +1,16 @@
 import { defineConfig } from 'vitest/config'
+import vue from '@vitejs/plugin-vue'
 
-// 纯逻辑单测：只跑 tests/unit 下的 .spec.js，浏览器行为归 Playwright（tests/e2e）。
-// 这些用例不碰 DOM、不需要打包演示数据，所以环境用 node，跑得比 e2e 快得多。
+// 前端单测分两档，一条命令跑完：
+// - tests/unit/*.spec.js：纯逻辑，环境 node，跑几十毫秒；
+// - tests/unit/components/*.spec.js：挂载 .vue 组件，环境 happy-dom，用来验界面接线和
+//   与 Element Plus 的交互（保存置灰、提示语、弹层开合）；浏览器真行为仍归 Playwright。
 export default defineConfig({
+  plugins: [vue()],
   test: {
     include: ['tests/unit/**/*.spec.js'],
-    environment: 'node'
+    environment: 'node',
+    environmentMatchGlobs: [['tests/unit/components/**', 'happy-dom']],
+    setupFiles: ['tests/unit/components/setup.js']
   }
 })

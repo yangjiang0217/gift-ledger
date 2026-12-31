@@ -92,11 +92,15 @@ docker compose logs backend | grep 初始密码
 |---|---|---|
 | 接口、服务端行为、落库与日志、备份与导入导出校验 | `backend/src/test/java/com/giftledger/**`（JUnit 5：纯单测，或 `MockMvcBuilders.standaloneSetup` 起的接口契约测试） | `cd backend && mvn -o test` |
 | 前端纯逻辑（口径、校验、判定，不碰 DOM） | `frontend/tests/unit/*.spec.js`（Vitest，node 环境） | `cd frontend && npm run test:unit` |
-| 界面、交互、布局、前端校验与提示 | `frontend/tests/e2e/browser/*.spec.ts`（Playwright + 演示数据） | `cd frontend && npm run e2e` |
+| 前端组件的逻辑与提示（按钮能不能点、提示说什么、弹层开合） | `frontend/tests/unit/components/*.spec.js`（Vitest + `@vue/test-utils` + happy-dom，挂载真组件、装 Element Plus、接口用 `vi.mock` 打桩） | 同上，一条命令一起跑 |
+| 界面、交互、布局、真浏览器行为 | `frontend/tests/e2e/browser/*.spec.ts`（Playwright + 演示数据） | `cd frontend && npm run e2e` |
 
-**提交前必须三套都绿**：后端 `cd backend && mvn -o test`、前端 `cd frontend && npm run test:unit`、前端 `cd frontend && npm run e2e`；没跑或跑红都不提交，用例跟着代码一起进这次提交。
+**提交前必须三套都绿**：后端 `cd backend && mvn -o test`、前端 `cd frontend && npm run test:unit`（纯逻辑 + 组件）、前端 `cd frontend && npm run e2e`；没跑或跑红都不提交，用例跟着代码一起进这次提交。
 
 纯逻辑能单测的就别只靠 e2e：金额与占比的显示口径（`utils/format.js`）、编辑弹窗「改没改」的判定（`utils/recordForm.js`）、日志搜索提示该写哪些字段（`utils/logSearch.js`）、口令策略镜像（`utils/passwordPolicy.js`）、设备标识与顶栏标题覆盖都在 `tests/unit` 里覆盖，一秒级跑完。这些逻辑原来散在 `.vue` 里，现在都提到 `src/utils/` 下由组件调用——**新写这类规则时先放 `utils` 并配单测，别直接写进组件**。
+
+组件测试补的是「规则搬到界面上还灵不灵」：`utils/recordForm.js` 判得对，不代表保存按钮真会置灰。写法是 `mount(组件, { props, attachTo: document.body, global: { plugins: [ElementPlus] } })`，接口模块用 `vi.mock('../../../src/api/xxx')` 打桩，提示语用 `vi.spyOn(ElMessage, 'warning')` 断言，Teleport/`append-to-body` 出去的弹层查 `document.body`；需要「打开」这个动作的组件（如区间核对）先 `modelValue: false` 挂载再 `setProps({ modelValue: true })`，别带着 `true` 直接挂——那样查数据的 watcher 不会触发。`tests/unit/components/setup.js` 只吞掉 happy-dom 量不出布局导致的 `[ElForm] unexpected width NaN` 噪音。
+
 
 接口契约测试走 `MockMvcBuilders.standaloneSetup(new XxxController(mock(Service)))` 再加 `.setControllerAdvice(new GlobalExceptionHandler())`：不起 Spring 容器、不连数据库，起得快，专门盯对外口径——失败一律 **HTTP 200 + 响应体业务码**、字段校验给人话、路径与查询参数类型不对不落到「系统繁忙」。
 
@@ -106,6 +110,7 @@ docker compose logs backend | grep 初始密码
 
 - 后端：口令策略与随机口令、登录限速与锁定、JWT 窗口与换发、角色权限、LIKE 转义、来源 IP、对象增改与同名校验、记录校验与字段级日志、借还轧账与排序、账号维护与重置密码、备份包内容、自动留档的变化判定；接口契约（登录失败/锁定/缺字段、记录分页与日期严格解析、路径参数类型、缺参数、业务码透传、日志两接口各查各表、账号列表不外带密码凭证）。
 - 前端纯逻辑：金额与净额口径（−¥ 减号、空值、0）、借还四类正负号、图表短数字与条形占比、编辑弹窗快照与「改没改」（首尾空白、700 与 700.00、对象 id 数字与字符串）、日志搜索提示按标签出的字段、口令策略镜像（长度/字节/类别/键盘路线/连排/重复/弱口令/日期/手机号/账号名/标位）、设备标识的生成与复用、顶栏标题覆盖与还原。
+- 前端组件：编辑态没改动保存置灰（改了又改回去也置灰、点灰按钮什么都不发生）、编辑态真改了才发更新并通知刷新、新记一笔缺对象/借还缺金额的提示语、人情与借还切换后字段跟着换、连存一条后计数与表单清空、✕ 关窗只关不存、记账当口就地建档的抽屉能出来；分页条页数进位与首末页禁用、越界不翻页、跳页面板格数与高亮、桌面分页器回传条数；区间核对的净额负号与支出色、金额不详笔数提示、明细序号接段首、翻段按段长推进；改密弹窗违规逐条列出、标红位置只给序号不回显密码、不合规时保存置灰、缺原密码与两次不一致拦下、改成功后换 token 并清首登标记、再打开清空上次输入。
 - 前端 e2e：日志两标签各管各的、手机端无翻页条不被底栏压住、编辑无改动时保存置灰、作废后默认隐藏・勾选可查・可恢复、借还余额与对象排序、登录失败原地提示、只读账号看不到写入口（菜单/记账/编辑作废/导入）、手机底栏中间记账按钮按角色出现。
 
 取列表里的行内按钮、单元格文字时，选择器要落在 `.el-table__body` 里：Element Plus 还有一份 `.hidden-columns` 的测量用副本，里面同样有「编辑」「作废」这些按钮，但那批节点没有行数据，点到它等于点到空对象（曾因此把编辑弹窗当成了「记一笔」）。
