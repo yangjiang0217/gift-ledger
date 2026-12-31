@@ -37,17 +37,17 @@ services:
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-600000}
       JWT_RENEW_THRESHOLD_MS: ${JWT_RENEW_THRESHOLD_MS:-300000}
       JWT_ACTIVE_WINDOW_MS: ${JWT_ACTIVE_WINDOW_MS:-14400000}
-      # 备份打包时读取配置与证书的根目录（只读挂载，见下方 volumes）
+      # 备份打包时读取配置的根目录（只读挂载，见下方 volumes）
       BACKUP_SRC_DIR: /backup-src
       TZ: Asia/Shanghai
     volumes:
-      # 网页备份需要打包的配置与证书，全部只读挂载，后端无法改写
+      # 网页备份只打包编排与 nginx 配置，全部只读挂载，后端无法改写
       - ./docker-compose.yml:/backup-src/docker-compose.yml:ro
       - ./nginx/conf/nginx.conf:/backup-src/nginx/conf/nginx.conf:ro
       - ./nginx/Dockerfile:/backup-src/nginx/Dockerfile:ro
       - ./nginx/start.sh:/backup-src/nginx/start.sh:ro
-      - ./nginx/cert:/backup-src/nginx/cert:ro
-      - ./.env:/backup-src/.env:ro
+      # 只挂模板：真实 .env 与证书目录不进后端容器，也就进不了备份包
+      - ./.env.example:/backup-src/.env.example:ro
     depends_on:
       mysql:
         condition: service_healthy
@@ -68,7 +68,7 @@ services:
       - ./nginx/cert:/etc/nginx/cert
       - ./nginx/html:/usr/share/nginx/html:ro
     environment:
-      # 自签名证书的标识；填域名或留空，SERVER_IP 填服务器 IP 便于局域网访问时 SAN 匹配
+      # 自签名证书的标识；DOMAIN 填域名或留空，SERVER_IP 填服务器 IP（可逗号分隔多个）便于访问时 SAN 匹配
       DOMAIN: ${DOMAIN:-gift-ledger.local}
       SERVER_IP: ${SERVER_IP:-}
       TZ: Asia/Shanghai

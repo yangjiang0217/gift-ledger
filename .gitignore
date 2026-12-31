@@ -26,3 +26,5 @@ nginx/cert/*
 
 # 工具临时目录
 .tmp-tool-results/
+
+notes/

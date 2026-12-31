@@ -69,7 +69,7 @@ docker compose logs backend | grep 初始密码
 
 ## 生产部署（Compose 基线）
 
-1. 复制 `.env.example` 为 `.env`，填入数据库密码、JWT 密钥、证书标识（`DOMAIN` / `SERVER_IP`）。
+1. 复制 `.env.example` 为 `.env`，填入数据库密码、JWT 密钥、证书标识（`DOMAIN` / `SERVER_IP` 都可写多个，逗号分隔）。
 2. 构建前端：`cd frontend && npm install && npm run build`，产物落到 `nginx/html`（不构建则页面为空白）。
 3. `docker compose build` 构建后端与 nginx 镜像（后端为多阶段构建，无需本机装 Maven）。
 4. `docker compose up -d` 启动三容器，浏览器访问 `https://<服务器IP>:60020`。
@@ -127,5 +127,6 @@ union all select 'sys_user',count(*) from gift_ledger.sys_user;"
 
 ## 备份说明
 
-- 管理员在网页点击「一键备份下载」，后端即时打包 zip（数据库 SQL + 配置 + 清单），浏览器下载后临时文件即删，服务器不留存。
-- 备份包含证书私钥与敏感配置，仅管理员可下载，下载后须离线妥善保管。
+- 管理员在网页点击「一键备份下载」，后端即时打包 zip（整库 SQL + 配置模板 + 恢复说明 + 清单），浏览器下载后临时文件即删，服务器不留存。
+- 包里**不含**真实 `.env`、TLS 私钥与证书：备份会落到手机或网盘，带上密钥等于「拿到包即拿到整站」。恢复要填的数据库口令、JWT 密钥、证书标识写在包内 `restore-notes.txt`，证书由 nginx 容器首启自动重建。
+- 备份含整库数据（账号口令哈希在内），仅管理员可下载，下载后须离线妥善保管。

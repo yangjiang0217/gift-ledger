@@ -24,7 +24,7 @@ public class BackupController {
 
     @GetMapping("/download")
     public void download(HttpServletResponse response) throws Exception {
-        // 备份包含数据库、配置与证书私钥，仅管理员可下载；校验必须在写响应头之前完成
+        // 备份含整库数据，仅管理员可下载；校验必须在写响应头之前完成
         PermissionGuard.requireAdmin();
 
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
@@ -35,7 +35,7 @@ public class BackupController {
         response.setHeader("Content-Disposition", "attachment; filename=" + fileName + ".zip");
 
         backupService.writeBackup(response.getOutputStream());
-        // 备份包含数据库与证书私钥，是谁下载的必须留痕
-        opLogService.record(OpLogService.BACKUP_DOWNLOAD, "BACKUP", null, "下载一键备份包（数据库 + 配置 + 证书）");
+        // 备份包含整库数据，是谁下载的必须留痕
+        opLogService.record(OpLogService.BACKUP_DOWNLOAD, "BACKUP", null, "下载一键备份包（数据库 + 配置）");
     }
 }

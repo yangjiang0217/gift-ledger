@@ -1217,25 +1217,33 @@ function handle(config) {
       '',
       '文件清单：',
       'db/gift_ledger.sql        数据库结构与数据导出',
-      'config/nginx.conf         对外服务配置（生产环境备份包含证书与 .env）',
+      'config/nginx.conf         对外服务配置（生产环境不含 .env 与证书私钥）',
+      'restore-notes.txt         恢复说明（口令、密钥、证书标识怎么填）',
       'manifest.txt              本清单文件'
     ].join('\n')
     const nginxConf = [
       '# 生产环境对外服务配置（节选）',
       'server {',
-      '    listen 60020 ssl;',
-      '    server_name _;',
-      '    ssl_certificate     /etc/nginx/cert/server.crt;',
-      '    ssl_certificate_key /etc/nginx/cert/server.key;',
+      '    listen 443 ssl;',
+      '    ssl_certificate     /etc/nginx/cert/fullchain.pem;',
+      '    ssl_certificate_key /etc/nginx/cert/privkey.pem;',
       '    location / { root /usr/share/nginx/html; try_files $uri $uri/ /index.html; }',
       '    location /api/ { proxy_pass http://backend:8080; }',
       '}'
     ].join('\n')
-    addLog(db, 'BACKUP_DOWNLOAD', '下载一键备份包（数据库 + 配置 + 证书）', { targetType: 'BACKUP' })
+    const restoreNotes = [
+      '人情账本 恢复说明（演示实例）',
+      '',
+      '本包不含 .env 真实配置，也不含 TLS 私钥与证书。',
+      '恢复前要自己准备：MYSQL_ROOT_PASSWORD、JWT_SECRET（至少 32 位）、DOMAIN / SERVER_IP。',
+      '证书不用恢复：nginx 容器启动时若 nginx/cert 下没有 pem，会自动生成一套自签证书。'
+    ].join('\n')
+    addLog(db, 'BACKUP_DOWNLOAD', '下载一键备份包（数据库 + 配置 + 恢复说明）', { targetType: 'BACKUP' })
     saveDb(db)
     const zip = buildZip([
       { name: 'db/gift_ledger.sql', data: buildBackupSql(db) },
       { name: 'config/nginx.conf', data: nginxConf },
+      { name: 'restore-notes.txt', data: restoreNotes },
       { name: 'manifest.txt', data: manifest }
     ])
     return { blob: zip }

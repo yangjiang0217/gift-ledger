@@ -45,15 +45,19 @@ public class BackupService {
     /** 防重入：同一时刻只允许一个备份任务 */
     private final Object backupLock = new Object();
 
+    /**
+     * 进备份包的配置文件清单。
+     * 只带模板不带真值：真实 .env（数据库口令、JWT 密钥）与 TLS 私钥/证书都不进备份包——
+     * 这个 zip 会落到手机、网盘，带上它们等于「拿到压缩包即拿到整站」。
+     * 恢复所需的取值写在 restore-notes.txt 里，由使用者自己准备。
+     */
     public List<String> backupEntries() {
         List<String> files = new ArrayList<>();
         files.add("docker-compose.yml");
         files.add("nginx/conf/nginx.conf");
         files.add("nginx/Dockerfile");
         files.add("nginx/start.sh");
-        files.add(".env");
-        files.add("nginx/cert/fullchain.pem");
-        files.add("nginx/cert/privkey.pem");
+        files.add(".env.example");
         return files;
     }
 
@@ -75,7 +79,7 @@ public class BackupService {
                     // 数据库 SQL
                     addFile(zip, "db/gift_ledger.sql", sqlFile);
 
-                    // 配置与证书（存在才打入）
+                    // 配置文件与模板（存在才打入，缺文件不报错）
                     for (String rel : backupEntries()) {
                         Path src = Path.of(srcDir, rel);
                         if (Files.exists(src) && !Files.isDirectory(src)) {
@@ -83,8 +87,9 @@ public class BackupService {
                         }
                     }
 
-                    // 备份清单
+                    // 备份清单与恢复说明
                     addManifest(zip);
+                    addRestoreNotes(zip);
                 }
             } catch (BizException e) {
                 throw e;
@@ -132,9 +137,58 @@ public class BackupService {
 
     private void addManifest(ZipOutputStream zip) throws IOException {
         String now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        String manifest = "人情账本备份\n生成时间: " + now + "\n数据库: " + mysqlDatabase + "\n说明: 含数据库结构与数据、配置文件、证书；请妥善离线保管。\n";
+        String manifest = "人情账本备份\n"
+                + "生成时间: " + now + "\n"
+                + "数据库: " + mysqlDatabase + "\n"
+                + "内容: 数据库结构与数据、编排与 nginx 配置、环境变量模板（不含真实口令与密钥）\n"
+                + "不含: .env 真实配置、TLS 私钥与证书\n"
+                + "说明: 恢复需自行准备数据库口令与 JWT 密钥，详见 restore-notes.txt。\n";
         zip.putNextEntry(new ZipEntry("manifest.txt"));
         zip.write(manifest.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    /** 恢复说明：备份包不含密钥，靠这份文本把「恢复时要自己准备什么」讲清楚 */
+    private void addRestoreNotes(ZipOutputStream zip) throws IOException {
+        String notes = String.join("\n",
+                "人情账本 恢复说明",
+                "==================",
+                "",
+                "本包不含 .env 真实配置，也不含 TLS 私钥与证书。",
+                "原因是这个压缩包会落到手机、网盘等地方，带上它们等于「拿到包即拿到整站」。",
+                "",
+                "一、恢复前要自己准备的三个值",
+                "  1. MYSQL_ROOT_PASSWORD  数据库 root 口令。容器首次初始化数据卷时生效，",
+                "                          恢复时它同时写进 .env 与 MySQL 实例，两者必须一致。",
+                "  2. JWT_SECRET            签名密钥，至少 32 位随机字符（建议 48 位以上）。",
+                "                          换新的会让所有已登录会话立即失效，属正常现象。",
+                "                          生成方式：openssl rand -base64 32",
+                "  3. DOMAIN / SERVER_IP    自签名证书的标识。DOMAIN 填常用访问域名，",
+                "                          SERVER_IP 填局域网 IP，二者写进证书 SAN；留空只含 127.0.0.1。",
+                "",
+                "二、证书不用恢复",
+                "  nginx 容器启动时若 ./nginx/cert 下没有 fullchain.pem 与 privkey.pem，会自动生成一套自签证书",
+                "  （有效期 10 年）。想指定域名/IP，先填好 .env 里的 DOMAIN / SERVER_IP 再启动。",
+                "",
+                "三、恢复步骤",
+                "  1. 把 config/ 下四个文件按相对路径放好：",
+                "       config/docker-compose.yml      -> ./docker-compose.yml",
+                "       config/nginx/conf/nginx.conf   -> ./nginx/conf/nginx.conf",
+                "       config/nginx/Dockerfile        -> ./nginx/Dockerfile",
+                "       config/nginx/start.sh          -> ./nginx/start.sh",
+                "  2. 把 config/.env.example 复制为 .env，按第一节填三个值（模板里有注释说明）。",
+                "  3. 准备前端产物与后端 jar：本包不含代码产物，从代码仓库构建，或另行备份。",
+                "  4. 导入数据库：mysql -uroot -p < db/gift_ledger.sql",
+                "     dump 自带 CREATE DATABASE，无需先建库；导入前确认 root 口令与 .env 一致。",
+                "  5. 启动：docker compose -f docker-compose.yml -f docker-compose.local.yml up -d",
+                "  6. 若备份来自更早的版本，再按顺序执行代码仓库 sql/ 下的 upgrade_*.sql。",
+                "",
+                "四、管理员口令",
+                "  账号与口令哈希都在 db/gift_ledger.sql 的 sys_user 表里，恢复后沿用原来口令。",
+                "  忘记口令时改库或不恢复该表，改用新初始化的随机口令。",
+                "");
+        zip.putNextEntry(new ZipEntry("restore-notes.txt"));
+        zip.write(notes.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
     }
 
