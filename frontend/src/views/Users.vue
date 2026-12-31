@@ -226,16 +226,28 @@ async function onSave() {
   }
 }
 
+/* 确认框点「取消」是 reject，这里统一接住：否则会留下一条未处理的 Promise 拒绝，
+   控制台报错、也说不清是操作失败还是用户自己取消。返回 true 才继续往下做 */
+async function askConfirm(message, title, options) {
+  try {
+    await ElMessageBox.confirm(message, title, options)
+    return true
+  } catch (e) {
+    return false
+  }
+}
+
 async function onResetPassword(row) {
   if (row.id === currentUserId) {
     ElMessage.info(selfPwdHint.value + '，那里要填原密码')
     return
   }
-  await ElMessageBox.confirm(
+  const ok = await askConfirm(
     `确定重置「${row.realName || row.username}」的密码吗？系统会随机生成一个新的，原来的密码立刻作废；这个账号正在登录的设备也会被踢下线，本人下次登录必须先改成自己的密码。`,
     '重置密码',
     { type: 'warning', confirmButtonText: '确定重置', cancelButtonText: '取消' }
   )
+  if (!ok) return
   const pwd = await resetUserPassword(row.id)
   Object.assign(resetInfo, {
     mode: 'reset',
@@ -257,7 +269,7 @@ async function copyPassword() {
 
 async function onToggleStatus(row, status) {
   const disabling = status === 0
-  await ElMessageBox.confirm(
+  const ok = await askConfirm(
     disabling
       ? `确定停用「${row.realName || row.username}」吗？停用后这个账号立刻登录不了，之前记的往来记录都还在，随时可以恢复启用。`
       : `确定恢复启用「${row.realName || row.username}」吗？恢复后可以正常登录使用。`,
@@ -269,6 +281,7 @@ async function onToggleStatus(row, status) {
       cancelButtonText: '取消'
     }
   )
+  if (!ok) return
   await changeUserStatus(row.id, status)
   ElMessage.success(disabling ? '已停用' : '已启用')
   load()
