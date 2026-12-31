@@ -8,7 +8,7 @@
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO === '1'
 
-const DB_KEY = 'gift_ledger_demo_db_v6'
+const DB_KEY = 'gift_ledger_demo_db_v7'
 
 // 初始账号：演示时小姨先处于停用状态，方便看停用后的样子
 const DEFAULT_USERS = [
@@ -55,10 +55,18 @@ function seedDb() {
     // 账号跟着库一起存，停用状态刷新后还在
     users: DEFAULT_USERS.map((u) => ({ ...u })),
     // 操作日志：演示版把写操作、登录、导出、备份都记在这里
+    // 业务日志按「主键编号 + 逐字段旧→新」写，与真库一致；登录类只进「登录记录」标签
     logs: [
-      { id: 1, userId: 1, username: 'admin', realName: '爸爸', action: 'AUTH_LOGIN', targetType: 'AUTH', targetId: 1, detail: '登录成功', ip: '本机浏览器', result: 1, createdAt: seedTime(0) }
+      { id: 8, userId: 1, username: 'admin', realName: '爸爸', action: 'AUTH_LOGIN', targetType: 'AUTH', targetId: 1, detail: '登录成功', ip: '本机浏览器', result: 1, createdAt: seedTime(0) },
+      { id: 7, userId: 1, username: 'admin', realName: '爸爸', action: 'CONTACT_UPDATE', targetType: 'CONTACT', targetId: 2, detail: '对象#2 李四（光明路 12 号 2 单元） 修改：地址 光明路 12 号 → 光明路 12 号 2 单元', ip: '本机浏览器', result: 1, createdAt: seedTime(35) },
+      { id: 6, userId: 1, username: 'admin', realName: '爸爸', action: 'RECORD_UPDATE', targetType: 'RECORD', targetId: 15, detail: '记录#15 对象#1 张三（幸福小区 3-2-501） 2026-08-10 修改：金额 ¥1800 → ¥2000', ip: '本机浏览器', result: 1, createdAt: seedTime(120) },
+      { id: 5, userId: 1, username: 'admin', realName: '爸爸', action: 'RECORD_CREATE', targetType: 'RECORD', targetId: 14, detail: '记录#14 对象#2 李四（光明路 12 号 2 单元） 过节·微信 ¥200（2026-12-24）', ip: '本机浏览器', result: 1, createdAt: seedTime(300) },
+      { id: 4, userId: 1, username: 'admin', realName: '爸爸', action: 'AUTH_LOGIN_LOCK', targetType: 'AUTH', targetId: 2, detail: '连续失败 5 次，锁定期间仍尝试登录（已拒绝）：luru', ip: '172.17.0.1', result: 0, createdAt: seedTime(480) },
+      { id: 3, userId: 1, username: 'admin', realName: '爸爸', action: 'CONTACT_CREATE', targetType: 'CONTACT', targetId: 5, detail: '对象#5 赵六（城西公寓 A 座 1801）', ip: '本机浏览器', result: 1, createdAt: seedTime(900) },
+      { id: 2, userId: 1, username: 'admin', realName: '爸爸', action: 'RECORD_EXPORT', targetType: 'RECORD', targetId: 0, detail: '导出往来记录 13 条', ip: '本机浏览器', result: 1, createdAt: seedTime(1500) },
+      { id: 1, userId: 0, username: '', realName: '', action: 'AUTH_LOGIN_FAIL', targetType: 'AUTH', targetId: 0, detail: '账号或密码错误：luru', ip: '172.17.0.1', result: 0, createdAt: seedTime(1520) }
     ],
-    seq: { contact: 6, record: 19, user: 4, log: 2 }
+    seq: { contact: 6, record: 19, user: 4, log: 9 }
   }
 }
 
@@ -1184,10 +1192,29 @@ function handle(config) {
     return ok(null)
   }
 
-  // 操作日志，只有管理员能看
+  // 操作日志，只有管理员能看；登录类走 /logs/auth，这里跟真库一样排除掉，别混进业务标签
   if (url === '/logs' && method === 'get') {
     if (!isAdmin) return fail(403, '无权查看操作日志')
-    let rows = Array.isArray(db.logs) ? db.logs.slice() : []
+    let rows = (Array.isArray(db.logs) ? db.logs : []).filter((r) => !String(r.action || '').startsWith('AUTH_'))
+    if (params.action) rows = rows.filter((r) => r.action === params.action)
+    if (params.keyword) {
+      const kw = String(params.keyword).trim().toLowerCase()
+      rows = rows.filter((r) =>
+        [r.realName, r.username, r.detail, r.ip].some((v) => String(v || '').toLowerCase().includes(kw))
+      )
+    }
+    if (params.startDate) rows = rows.filter((r) => String(r.createdAt).slice(0, 10) >= params.startDate)
+    if (params.endDate) rows = rows.filter((r) => String(r.createdAt).slice(0, 10) <= params.endDate)
+    const pageNum = Math.max(Number(params.pageNum || 1), 1)
+    const pageSize = Math.min(Math.max(Number(params.pageSize || 20), 1), 100)
+    const start = (pageNum - 1) * pageSize
+    return ok({ records: rows.slice(start, start + pageSize), total: rows.length, pageNum, pageSize })
+  }
+
+  // 登录记录：单独一张表，界面上是「登录记录」标签；演示数据仍共用一个数组，按动作前缀筛
+  if (url === '/logs/auth' && method === 'get') {
+    if (!isAdmin) return fail(403, '无权查看登录记录')
+    let rows = (Array.isArray(db.logs) ? db.logs : []).filter((r) => String(r.action || '').startsWith('AUTH_'))
     if (params.action) rows = rows.filter((r) => r.action === params.action)
     if (params.keyword) {
       const kw = String(params.keyword).trim().toLowerCase()

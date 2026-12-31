@@ -114,7 +114,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!dirty" @click="onSave">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -147,6 +147,24 @@ const showDisabled = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const form = reactive({ id: null, name: '', address: '', remark: '' })
+
+/* 打开编辑时留一份快照：姓名、地址、备注一个字都没改就说明「保存」没有意义，
+   按钮置灰、onSave 也直接返回，免得日志里多一条什么都没变的记录 */
+const origin = ref(null)
+function snap(f) {
+  return {
+    name: (f.name || '').trim(),
+    address: (f.address || '').trim(),
+    remark: (f.remark || '').trim()
+  }
+}
+const dirty = computed(() => {
+  if (!form.id || !origin.value) return true
+  const now = snap(form)
+  return now.name !== origin.value.name
+    || now.address !== origin.value.address
+    || now.remark !== origin.value.remark
+})
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 /* 列表请求序号：只认最后一次发出去的结果，早先的回包一律丢弃 */
@@ -227,6 +245,7 @@ function goRecords(row) {
 
 function openCreate() {
   Object.assign(form, { id: null, name: '', address: '', remark: '' })
+  origin.value = null
   dialogVisible.value = true
 }
 
@@ -237,12 +256,19 @@ function openEdit(row) {
     address: row.address || '',
     remark: row.remark || ''
   })
+  origin.value = snap(row)
   dialogVisible.value = true
 }
 
 async function onSave() {
   if (!form.name || !form.name.trim()) {
     ElMessage.warning('姓名不能为空')
+    return
+  }
+  // 编辑时什么都没改：不发请求，直接收起弹窗
+  if (form.id && !dirty.value) {
+    ElMessage.info('没有改动')
+    dialogVisible.value = false
     return
   }
   saving.value = true

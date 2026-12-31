@@ -11,8 +11,8 @@ import com.giftledger.mapper.SysUserMapper;
 import com.giftledger.security.CurrentUser;
 import com.giftledger.security.JwtUtil;
 import com.giftledger.security.UserContext;
+import com.giftledger.service.AuthLogService;
 import com.giftledger.service.AuthService;
-import com.giftledger.service.OpLogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ public class AuthServiceImpl implements AuthService {
     private final SysUserMapper sysUserMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
-    private final OpLogService opLogService;
+    private final AuthLogService authLogService;
     private final LoginAttemptGuard loginAttemptGuard;
 
     @Override
@@ -49,8 +49,7 @@ public class AuthServiceImpl implements AuthService {
         if (PasswordPolicy.hasIllegalLoginChar(request.getPassword())) {
             LoginAttemptGuard.Outcome outcome = loginAttemptGuard.failWithoutAccount(deviceId);
             recordLockIfAny(outcome, username, "密码含非法字符");
-            opLogService.recordAnonymous(username,
-                    OpLogService.AUTH_LOGIN_FAIL, "登录失败：密码含非法字符", OpLogService.FAIL);
+            authLogService.recordFailed(username, AuthLogService.LOGIN_FAIL, "登录失败：密码含非法字符");
             throw new BizException(400, illegalCharMessage(outcome));
         }
         SysUser user = sysUserMapper.selectOne(
@@ -60,8 +59,7 @@ public class AuthServiceImpl implements AuthService {
             // 不区分账号不存在还是密码错误，避免枚举账号
             LoginAttemptGuard.Outcome outcome = loginAttemptGuard.fail(username, deviceId);
             recordLockIfAny(outcome, username, "账号或密码错误");
-            opLogService.recordAnonymous(username,
-                    OpLogService.AUTH_LOGIN_FAIL, "登录失败：账号或密码错误", OpLogService.FAIL);
+            authLogService.recordFailed(username, AuthLogService.LOGIN_FAIL, "登录失败：账号或密码错误");
             // 全站失败太多时按阶梯拖慢，把爆破速率压下来；拖到超过前端超时的那一档直接告知等待时间
             if (outcome.delayTooLong()) {
                 throw new BizException(429, "登录失败次数过多，请 " + outcome.delaySeconds() + " 秒后再试");
@@ -72,8 +70,7 @@ public class AuthServiceImpl implements AuthService {
 
         if (user.getStatus() != null && user.getStatus() == 0) {
             // 账号停用后不再签发 token，旧 token 由鉴权拦截器拦下
-            opLogService.recordAnonymous(user.getUsername(), OpLogService.AUTH_LOGIN_FAIL,
-                    "登录失败：账号已停用", OpLogService.FAIL);
+            authLogService.recordFailed(user.getUsername(), AuthLogService.LOGIN_FAIL, "登录失败：账号已停用");
             throw new BizException(403, "账号已停用，请联系管理员");
         }
 
@@ -91,8 +88,7 @@ public class AuthServiceImpl implements AuthService {
         resp.setAvatar(user.getAvatar());
         // 首登必须改密：前端拿到这个标记直接跳改密码页，别让人先看到账本
         resp.setMustChangePwd(isMustChangePwd(user));
-        opLogService.recordAs(user.getId(), user.getUsername(), OpLogService.AUTH_LOGIN, "AUTH",
-                user.getId(), "登录成功", OpLogService.OK);
+        authLogService.recordLogin(user.getId(), user.getUsername(), "登录成功");
         return resp;
     }
 
@@ -141,16 +137,15 @@ public class AuthServiceImpl implements AuthService {
         if (!outcome.locked()) {
             return;
         }
-        opLogService.recordAnonymous(username, OpLogService.AUTH_LOGIN_LOCK,
-                "登录失败：" + reason + "，次数过多，锁定 " + minutes(outcome.lockedSeconds()),
-                OpLogService.FAIL);
+        authLogService.recordFailed(username, AuthLogService.LOGIN_LOCK,
+                "登录失败：" + reason + "，次数过多，锁定 " + minutes(outcome.lockedSeconds()));
     }
 
     /** 锁定期间又被尝试：低频记一条，事后能看出「被刷了多久」，又不至于把日志刷爆 */
     private void recordLockHit(String who) {
         if (loginAttemptGuard.shouldLogLockHit(who)) {
-            opLogService.recordAnonymous(null, OpLogService.AUTH_LOGIN_LOCK,
-                    "锁定期间仍尝试登录（已拒绝）：" + who, OpLogService.FAIL);
+            authLogService.recordFailed(null, AuthLogService.LOGIN_LOCK,
+                    "锁定期间仍尝试登录（已拒绝）：" + who);
         }
     }
 

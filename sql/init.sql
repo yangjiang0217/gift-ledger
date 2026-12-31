@@ -78,17 +78,18 @@ CREATE TABLE IF NOT EXISTS gift_record (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='人情往来记录表';
 
 -- ---------------------------------------------------------------------
--- 操作日志表
--- 所有写操作、登录、备份与导出都会落一条，只有管理员能查
+-- 操作日志表（业务操作）
+-- 增删改、导出、备份下载这些动作落这里，只有管理员能查
 -- 不建外键：账号停用或对象删除后，日志里的痕迹要留着
+-- 登录相关的记录单独落在下面的 auth_log，不混进来，也不进备份包
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS op_log (
   id          BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
   user_id     BIGINT       COMMENT '操作人用户ID，登录失败时为空',
   username    VARCHAR(50)  COMMENT '操作人账号，登录失败时为尝试登录的账号',
   real_name   VARCHAR(50)  COMMENT '操作人姓名，按当时的值留存',
-  action      VARCHAR(32)  NOT NULL COMMENT '操作编码：AUTH_LOGIN / RECORD_CREATE / USER_DISABLE 等',
-  target_type VARCHAR(20)  COMMENT '对象类型：RECORD 记录 / CONTACT 对象 / USER 账号 / AUTH 登录 / BACKUP 备份',
+  action      VARCHAR(32)  NOT NULL COMMENT '操作编码：RECORD_CREATE / CONTACT_UPDATE / USER_DISABLE 等',
+  target_type VARCHAR(20)  COMMENT '对象类型：RECORD 记录 / CONTACT 对象 / USER 账号 / BACKUP 备份',
   target_id   BIGINT       COMMENT '对象ID，没有具体对象时为空',
   detail      VARCHAR(500) COMMENT '中文详情，直接给人看',
   ip          VARCHAR(64)  COMMENT '来源IP，取 X-Forwarded-For 第一段',
@@ -98,3 +99,24 @@ CREATE TABLE IF NOT EXISTS op_log (
   INDEX idx_oplog_user (user_id),
   INDEX idx_oplog_action (action)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
+
+-- ---------------------------------------------------------------------
+-- 登录日志表
+-- 每次登录、失败、锁定落一条；只有管理员能查
+-- 刻意不进备份包：这是流水且会持续增长，备份只留账本本身
+-- 备份包里只带这张表的空结构，恢复后表在、数据空
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS auth_log (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+  user_id     BIGINT       COMMENT '登录用户ID，登录失败时为空',
+  username    VARCHAR(50)  COMMENT '尝试登录的账号',
+  real_name   VARCHAR(50)  COMMENT '用户姓名，按当时的值留存',
+  action      VARCHAR(32)  NOT NULL COMMENT 'AUTH_LOGIN 成功 / AUTH_LOGIN_FAIL 失败 / AUTH_LOGIN_LOCK 锁定',
+  detail      VARCHAR(500) COMMENT '中文详情，直接给人看',
+  ip          VARCHAR(64)  COMMENT '来源IP，取 X-Forwarded-For 第一段',
+  result      TINYINT      NOT NULL DEFAULT 1 COMMENT '结果：1 成功 / 0 失败',
+  created_at  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+  INDEX idx_authlog_created (created_at),
+  INDEX idx_authlog_user (user_id),
+  INDEX idx_authlog_action (action)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='登录日志表（不进备份包）';

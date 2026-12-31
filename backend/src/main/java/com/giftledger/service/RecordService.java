@@ -97,13 +97,49 @@ public class RecordService {
         BeanUtils.copyProperties(request, record);
         record.setRecordKind(existKind);
         normalizeKind(record);
+        // 没有任何字段变化就直接返回：不写库（版本号、更新时间都不动），也不留一条「改了但没变」的日志
+        if (noFieldChanged(exist, record)) {
+            return;
+        }
         // 乐观锁由 MyBatis-Plus 按 version 校验
         int rows = recordMapper.updateById(record);
         if (rows == 0) {
             throw new BizException("记录已被他人修改，请刷新后重试");
         }
+        GiftRecord after = recordMapper.selectById(record.getId());
+        if (after == null) {
+            return;
+        }
+        List<String> changes = recordChanges(exist, after);
+        if (changes.isEmpty()) {
+            return;
+        }
         opLogService.record(OpLogService.RECORD_UPDATE, "RECORD", record.getId(),
-                describeUpdate(exist, recordMapper.selectById(record.getId())));
+                describeUpdate(exist, changes));
+    }
+
+    /**
+     * 请求里带了的字段是否全都与库里一致。请求里没带的字段（null）不参与比较——
+     * updateById 本来就跳过 null，拿它比会误判成「有改动」。
+     */
+    private boolean noFieldChanged(GiftRecord before, GiftRecord req) {
+        return sameIfPresent(req.getContactId(), before.getContactId())
+                && sameIfPresent(req.getRecordDate(), before.getRecordDate())
+                && sameIfPresent(req.getDebtSubType(), before.getDebtSubType())
+                && sameIfPresent(req.getDirection(), before.getDirection())
+                && sameIfPresent(req.getReason(), before.getReason())
+                && sameIfPresent(req.getGiftCategory(), before.getGiftCategory())
+                && sameAmountIfPresent(req.getAmount(), before.getAmount())
+                && sameIfPresent(req.getGiftContent(), before.getGiftContent())
+                && sameIfPresent(req.getRemark(), before.getRemark());
+    }
+
+    private boolean sameIfPresent(Object wanted, Object current) {
+        return wanted == null || Objects.equals(wanted, current);
+    }
+
+    private boolean sameAmountIfPresent(BigDecimal wanted, BigDecimal current) {
+        return wanted == null || sameAmount(wanted, current);
     }
 
     /** 新增记账只许挂到存在且未停用的对象上 */
@@ -295,10 +331,13 @@ public class RecordService {
         }
     }
 
-    /** 日志详情要能一眼看出是哪一笔：对象（地址）+ 方向·事由 + 金额或物品 */
+    /** 日志详情要能一眼看出是哪一笔：记录编号 + 对象（地址）+ 方向·事由 + 金额或物品 */
     private String describe(GiftRecord r) {
         StringBuilder sb = new StringBuilder();
-        // 对象名会改，日志靠对象编号才能一直对得上
+        // 记录编号与对象编号都不变，名字和金额变了也一直能对上同一笔
+        if (r.getId() != null) {
+            sb.append("记录#").append(r.getId()).append(" ");
+        }
         sb.append(contactLabel(r.getContactId()));
         if (KIND_DEBT.equals(r.getRecordKind())) {
             sb.append(" ").append(debtLabel(r.getDebtSubType()));
@@ -321,13 +360,22 @@ public class RecordService {
     }
 
     /**
-     * 修改日志：写出「对象 哪天：字段 旧 → 新」，逐项列出真正动过的字段；
-     * 一项都没动也如实说明，不再只留一句「修改往来」，看了等于没看。
+     * 修改日志：抬头是「记录编号 + 对象编号（当时姓名地址）+ 原发生日期」，
+     * 后面逐项列真正动过的字段「旧 → 新」，一项都没动也如实说明。
      */
-    private String describeUpdate(GiftRecord before, GiftRecord after) {
-        if (before == null || after == null) {
-            return "记录未知";
-        }
+    /**
+     * 修改日志：抬头是「记录编号 + 对象编号（当时姓名地址）+ 原发生日期」，
+     * 后面逐项列真正动过的字段「旧 → 新」。
+     */
+    private String describeUpdate(GiftRecord before, List<String> changes) {
+        // 抬头取修改前的对象与日期：日期改没改，明细里会写「日期 旧 → 新」
+        String head = "记录#" + (before.getId() == null ? "?" : before.getId()) + " "
+                + contactLabel(before.getContactId()) + " " + textOf(before.getRecordDate());
+        return head + " 修改：" + String.join("；", changes);
+    }
+
+    /** 真正变了的字段清单；空表示这次保存什么都没改（调用方据此既不写库也不记日志） */
+    private List<String> recordChanges(GiftRecord before, GiftRecord after) {
         List<String> changes = new ArrayList<>();
         if (!Objects.equals(before.getContactId(), after.getContactId())) {
             changes.add("对象 " + contactLabel(before.getContactId()) + " → " + contactLabel(after.getContactId()));
@@ -357,11 +405,7 @@ public class RecordService {
         if (!Objects.equals(before.getRemark(), after.getRemark())) {
             changes.add("备注 " + textOf(before.getRemark()) + " → " + textOf(after.getRemark()));
         }
-        String head = contactLabel(after.getContactId()) + " " + textOf(after.getRecordDate());
-        if (changes.isEmpty()) {
-            return head + "：保存时没有改动任何字段";
-        }
-        return head + "：" + String.join("；", changes);
+        return changes;
     }
 
     /** 日志里写对象：以不变的对象编号为准，后面带上姓名与地址，日期改了名字也对得上 */

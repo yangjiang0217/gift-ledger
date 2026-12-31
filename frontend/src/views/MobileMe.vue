@@ -280,6 +280,12 @@ function applyProfile(res) {
 }
 
 async function saveAvatar() {
+  // 头像选的一样就没必要发请求，也就不会多出一条什么都没变的日志
+  if (draftAvatar.value === currentAvatar.value) {
+    ElMessage.info('没有改动')
+    avatarVisible.value = false
+    return
+  }
   saving.value = true
   try {
     const res = await updateProfile({
@@ -298,6 +304,12 @@ async function saveName() {
   const name = draftName.value.trim()
   if (!name) {
     ElMessage.warning('姓名不能为空')
+    return
+  }
+  // 姓名没改就不发请求
+  if (name === (user.value.realName || '').trim()) {
+    ElMessage.info('没有改动')
+    nameVisible.value = false
     return
   }
   saving.value = true

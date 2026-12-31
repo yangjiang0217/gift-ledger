@@ -87,7 +87,7 @@ public class SysUserService {
         user.setMustChangePwd(1);
         sysUserMapper.insert(user);
         opLogService.record(OpLogService.USER_CREATE, "USER", user.getId(),
-                "新增账号 " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "），初始密码由系统生成，本人首次登录须改密码");
+                "新增账号#" + user.getId() + " " + user.getUsername() + "（" + safe(user.getRealName()) + "·" + roleLabel(user.getRole()) + "），初始密码由系统生成，本人首次登录须改密码");
         return plain;
     }
 
@@ -122,8 +122,13 @@ public class SysUserService {
         }
         String oldRealName = exist.getRealName();
         String oldRole = exist.getRole();
+        String newRole = isBuiltinAdmin(exist) ? "admin" : req.getRole();
+        // 姓名和角色都没变就直接返回：不写库、不留日志，避免「改了但没变」的噪音
+        if (Objects.equals(oldRealName, realName) && Objects.equals(oldRole, newRole)) {
+            return;
+        }
         exist.setRealName(realName);
-        exist.setRole(isBuiltinAdmin(exist) ? "admin" : req.getRole());
+        exist.setRole(newRole);
         if (sysUserMapper.updateById(exist) == 0) {
             throw new BizException("账号刚被其他人改过，请刷新后再试");
         }
@@ -135,9 +140,13 @@ public class SysUserService {
         if (!Objects.equals(oldRole, exist.getRole())) {
             changes.add("角色 " + roleLabel(oldRole) + " → " + roleLabel(exist.getRole()));
         }
-        String head = "账号 " + exist.getUsername();
+        if (changes.isEmpty()) {
+            return;
+        }
+        // 抬头用账号编号 + 账号名：账号名建好后不可改，编号更是永不变
+        String head = "账号#" + exist.getId() + " " + exist.getUsername();
         opLogService.record(OpLogService.USER_UPDATE, "USER", exist.getId(),
-                changes.isEmpty() ? head + "：保存时没有改动任何字段" : head + "：" + String.join("；", changes));
+                head + " 修改：" + String.join("；", changes));
     }
 
     /**
@@ -160,8 +169,15 @@ public class SysUserService {
         }
         String oldRealName = user.getRealName();
         String oldAvatar = user.getAvatar();
+        String newAvatar = StringUtils.hasText(avatar) ? avatar : null;
+        // 姓名与头像都没动就直接返回：不写库、不留一条「改了但没变」的日志
+        if (Objects.equals(oldRealName, req.getRealName().trim())
+                && Objects.equals(oldAvatar, newAvatar)) {
+            user.setPasswordHash(null);
+            return user;
+        }
         user.setRealName(req.getRealName().trim());
-        user.setAvatar(StringUtils.hasText(avatar) ? avatar : null);
+        user.setAvatar(newAvatar);
         sysUserMapper.updateById(user);
         // 头像可能是几百 KB 的图片串，日志里只写改没改、不写内容
         List<String> changes = new ArrayList<>();
@@ -172,8 +188,13 @@ public class SysUserService {
                 StringUtils.hasText(user.getAvatar()) ? user.getAvatar() : null)) {
             changes.add(avatarLabel(oldAvatar) + " → " + avatarLabel(user.getAvatar()));
         }
+        String head = "账号#" + user.getId() + " " + user.getUsername() + "（本人资料）";
+        if (changes.isEmpty()) {
+            user.setPasswordHash(null);
+            return user;
+        }
         opLogService.record(OpLogService.PROFILE_UPDATE, "USER", user.getId(),
-                changes.isEmpty() ? "个人信息：保存时没有改动任何字段" : "个人信息：" + String.join("；", changes));
+                head + " 修改：" + String.join("；", changes));
         user.setPasswordHash(null);
         return user;
     }
@@ -234,7 +255,7 @@ public class SysUserService {
         sysUserMapper.updateById(exist);
         // 随机密码本身不进日志，只记给谁重置过
         opLogService.record(OpLogService.USER_RESET_PASSWORD, "USER", exist.getId(),
-                "重置账号密码：" + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "），已登录会话下线，本人首次登录须改密码");
+                "重置账号#" + exist.getId() + " " + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）密码，已登录会话下线，本人首次登录须改密码");
         return plain;
     }
 
@@ -283,7 +304,7 @@ public class SysUserService {
             throw new BizException("账号刚被其他人改过，请刷新后再试");
         }
         opLogService.record(status == 0 ? OpLogService.USER_DISABLE : OpLogService.USER_ENABLE, "USER", exist.getId(),
-                (status == 0 ? "停用账号：" : "启用账号：") + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
+                (status == 0 ? "停用账号#" : "启用账号#") + exist.getId() + " " + safe(exist.getUsername()) + "（" + safe(exist.getRealName()) + "）");
     }
 
     private String safe(String text) {

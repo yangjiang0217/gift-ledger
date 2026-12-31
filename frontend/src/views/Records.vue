@@ -64,7 +64,7 @@
     </div>
     </div>
 
-    <div ref="listRef" class="panel list-panel" :class="{ loading }">
+    <div ref="listRef" class="panel list-panel" :class="{ loading, 'no-pager': total <= query.pageSize }">
       <el-table
         v-if="list.length || loading"
         :data="list"
@@ -1040,6 +1040,12 @@ onUnmounted(() => {
     padding: 8px 12px calc(82px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line-2);
     background: var(--bg);
+  }
+
+  /* 条数不到一页时没有翻页条，底栏那一截留白就没人给了，列表会一直铺到底、
+     最后几条被底栏压住；这时改由列表自己让出底栏的高度 */
+  .list-panel.no-pager {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
   .pager-row .total-hint {
     display: none;

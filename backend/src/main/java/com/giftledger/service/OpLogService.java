@@ -20,7 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 操作日志：所有写操作、登录、备份与导出都记一条。
+ * 操作日志：只记业务动作（增删改、导出、备份下载、账号维护），登录记录在 {@link AuthLogService}。
  * 记日志失败不能影响业务本身，所以内部吞异常只打告警。
  */
 @Slf4j
@@ -29,10 +29,6 @@ import java.time.LocalDateTime;
 public class OpLogService {
 
     /** 操作编码，前端按这张表映射中文 */
-    public static final String AUTH_LOGIN = "AUTH_LOGIN";
-    public static final String AUTH_LOGIN_FAIL = "AUTH_LOGIN_FAIL";
-    /** 登录失败过多被锁定：只记进入锁定态的那一次，不跟着每次失败刷屏 */
-    public static final String AUTH_LOGIN_LOCK = "AUTH_LOGIN_LOCK";
     public static final String RECORD_CREATE = "RECORD_CREATE";
     public static final String RECORD_UPDATE = "RECORD_UPDATE";
     public static final String RECORD_DELETE = "RECORD_DELETE";
@@ -66,17 +62,6 @@ public class OpLogService {
         write(user == null ? null : user.getUserId(),
                 user == null ? null : user.getUsername(),
                 action, targetType, targetId, detail, OK);
-    }
-
-    /** 登录失败这类还没有登录态的，指定账号记录 */
-    public void recordAnonymous(String username, String action, String detail, int result) {
-        write(null, username, action, "AUTH", null, detail, result);
-    }
-
-    /** 登录成功时登录态还没进上下文，直接指定操作人 */
-    public void recordAs(Long userId, String username, String action, String targetType,
-                         Long targetId, String detail, int result) {
-        write(userId, username, action, targetType, targetId, detail, result);
     }
 
     private void write(Long userId, String username, String action, String targetType,

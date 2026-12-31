@@ -156,6 +156,7 @@ import { useBackup } from '../composables/useBackup'
 import { getCurrentUser, keepAlive } from '../api/auth'
 import RecordDialog from '../components/RecordDialog.vue'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
+import { pageTitleOverride } from '../utils/pageTitle'
 
 const route = useRoute()
 const router = useRouter()
@@ -170,7 +171,8 @@ const canWrite = computed(() => role.value !== 'viewer')
 const roleText = computed(() => ({ admin: '管理员', normal: '录入', viewer: '只读' }[role.value] || role.value))
 const activeMenu = computed(() => route.path)
 /* 顶栏左侧的栏目名：与各页正文里原来那行大标题同字，正文里就不再重复 */
-const pageTitle = computed(() => route.meta.title || '')
+/* 页面内部有子标签时（日志页）会覆盖成当前子标签名，离开页面自动清掉 */
+const pageTitle = computed(() => pageTitleOverride.value || route.meta.title || '')
 const initial = computed(() => (user.value.realName || user.value.username || '?').slice(0, 1))
 const avatar = computed(() => user.value.avatar || '')
 const avatarIsImage = computed(() => avatar.value.startsWith('data:image/'))
@@ -190,9 +192,23 @@ const onChange = (e) => {
 onMounted(() => {
   mq.addEventListener('change', onChange)
   window.addEventListener('gift:profile-changed', syncUser)
+  syncViewportHeight()
+  window.addEventListener('resize', syncViewportHeight)
+  window.addEventListener('orientationchange', syncViewportHeight)
+  window.visualViewport?.addEventListener('resize', syncViewportHeight)
   refreshProfile()
   startHeartbeat()
 })
+
+/* 手机外壳的高度：老内核不认 100dvh，退回的 100vh 按“地址栏收起”算，页面会比实际可视区高一截，
+   底栏固定的同时把最后一条和分页推到屏幕外。用真实可视高度顶掉它；打字时（输入法弹出）不跟着缩，
+   免得列表和分页每敲一个字就跳一下。 */
+function syncViewportHeight() {
+  const el = document.activeElement
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+  const h = Math.round(window.visualViewport?.height || window.innerHeight)
+  document.documentElement.style.setProperty('--app-h', `${h}px`)
+}
 
 /* 保活：页面可见时每 3 分钟顺延一次 10 分钟的短窗口，对账那种长时间不动鼠标的活也不会中途掉线。
    标签页在后台就停掉，切回前台立刻补一次；短窗口已经过期会被统一拦截引导重登，不会等你填完一屏才踢。
@@ -247,6 +263,9 @@ async function refreshProfile() {
 onUnmounted(() => {
   mq.removeEventListener('change', onChange)
   window.removeEventListener('gift:profile-changed', syncUser)
+  window.removeEventListener('resize', syncViewportHeight)
+  window.removeEventListener('orientationchange', syncViewportHeight)
+  window.visualViewport?.removeEventListener('resize', syncViewportHeight)
   stopHeartbeat()
 })
 
@@ -718,9 +737,11 @@ function onUserMenu(cmd) {
 
 
 /* ========== 手机 App 外壳 ========== */
+/* --app-h 由 JS 按真实可视高度写入（老内核不认 100dvh，100vh 又偏大），
+   这里保留 100dvh 作为脚本没跑起来时的兜底 */
 .app {
   height: 100vh;
-  height: 100dvh;
+  height: var(--app-h, 100dvh);
   display: flex;
   flex-direction: column;
   overflow: hidden;

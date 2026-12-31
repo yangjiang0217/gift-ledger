@@ -100,7 +100,7 @@
       </div>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!dirty" @click="onSave">保存</el-button>
       </template>
     </el-dialog>
 
@@ -145,6 +145,14 @@ const resetInfo = reactive({ mode: 'reset', name: '', username: '', password: ''
 
 const roleLocked = computed(() => !!form.id && form.username === BUILTIN_ADMIN)
 
+/* 编辑账号时的快照：姓名和角色都没动就不用保存，按钮置灰、请求也不发 */
+const origin = ref(null)
+const dirty = computed(() => {
+  if (!form.id || !origin.value) return true
+  return (form.realName || '').trim() !== origin.value.realName
+    || form.role !== origin.value.role
+})
+
 /* 电脑端没有「我的」那一页，改自己的密码在右上角账号菜单里，文案按端区分 */
 const isPhone = ref(window.innerWidth <= 768)
 const onResize = () => {
@@ -169,17 +177,25 @@ async function load() {
 
 function openCreate() {
   Object.assign(form, { id: null, username: '', realName: '', role: 'normal' })
+  origin.value = null
   dialogVisible.value = true
 }
 
 function openEdit(row) {
   Object.assign(form, { id: row.id, username: row.username, realName: row.realName, role: row.role })
+  origin.value = { realName: (row.realName || '').trim(), role: row.role }
   dialogVisible.value = true
 }
 
 async function onSave() {
   if (!form.username) {
     ElMessage.warning('账号不能为空')
+    return
+  }
+  // 编辑时什么都没改：不发请求，直接收起弹窗
+  if (form.id && !dirty.value) {
+    ElMessage.info('没有改动')
+    dialogVisible.value = false
     return
   }
   saving.value = true

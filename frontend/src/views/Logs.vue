@@ -3,10 +3,22 @@
     <div class="app-sticky">
       <div class="page-head">
       <div>
-        <h2 class="page-title">操作日志</h2>
-        <p class="page-sub">谁在什么时候做了什么、成没成功，都留在这里，只有管理员能看<span v-if="total" class="cnt"> · 共 {{ total }} 条</span></p>
+        <h2 class="page-title">{{ logType === 'auth' ? '登录记录' : '操作日志' }}</h2>
+        <p class="page-sub">
+          {{ logType === 'auth'
+            ? '谁在什么时候尝试登录、成没成功；只留在这台服务器上，不进备份包'
+            : '谁在什么时候做了什么、成没成功；这些痕迹会随备份一起留档' }}<span v-if="total" class="cnt"> · 共 {{ total }} 条</span>
+        </p>
       </div>
         <el-button class="refresh-btn" :loading="loading" @click="load">刷新</el-button>
+      </div>
+
+      <div class="log-bar">
+        <div class="log-tabs">
+          <button type="button" :class="{ on: logType === 'biz' }" @click="switchType('biz')">业务操作</button>
+          <button type="button" :class="{ on: logType === 'auth' }" @click="switchType('auth')">登录记录</button>
+        </div>
+        <span class="log-meta">{{ tabMeta }}</span>
       </div>
 
       <div class="panel filters">
@@ -15,7 +27,7 @@
       </el-select>
       <el-input autocomplete="off"
         v-model="query.keyword"
-        :placeholder="isPhone ? '搜姓名/账号/详情' : '搜姓名、账号、详情'"
+        :placeholder="keyPlaceholder"
         maxlength="50"
         clearable
         class="f-key"
@@ -78,7 +90,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listLogs } from '../api/log'
+import { listAuthLogs, listLogs } from '../api/log'
+import { clearPageTitle, setPageTitle } from '../utils/pageTitle'
 /* 分页：桌面上是完整页码，手机上收成上一页/下一页，见组件内说明 */
 import ListPager from '../components/ListPager.vue'
 
@@ -87,6 +100,8 @@ let loadSeq = 0
 const list = ref([])
 const total = ref(0)
 const dateRange = ref([])
+/* 两个标签各查各的表：业务操作在 op_log（进备份），登录记录在 auth_log（不进备份） */
+const logType = ref('biz')
 /* 手机上搜索框和操作下拉并排，宽度只够放短提示；电脑端保留完整说法 */
 const isPhone = ref(window.innerWidth <= 768)
 function onResize() {
@@ -104,6 +119,7 @@ const query = reactive({
 const ACTION_LABELS = [
   { value: 'AUTH_LOGIN', label: '登录成功' },
   { value: 'AUTH_LOGIN_FAIL', label: '登录失败' },
+  { value: 'AUTH_LOGIN_LOCK', label: '登录锁定' },
   { value: 'RECORD_CREATE', label: '新增往来' },
   { value: 'RECORD_UPDATE', label: '修改往来' },
   { value: 'RECORD_VOID', label: '作废往来' },
@@ -127,8 +143,13 @@ const ACTION_LABELS = [
 ]
 
 /* 筛选里不再给「删除往来」：往来现在只作废、不删除，这条留着只会误导；
-   旧日志照样能按标签显示 */
-const actionOptions = ACTION_LABELS.filter((a) => a.value !== 'RECORD_DELETE')
+   旧日志照样能按标签显示。
+   登录类单列一档，只在「登录记录」标签里出现，业务标签不再混进登录流水 */
+const AUTH_CODES = ['AUTH_LOGIN', 'AUTH_LOGIN_FAIL', 'AUTH_LOGIN_LOCK']
+const actionOptions = computed(() => ACTION_LABELS.filter((a) => {
+  if (a.value === 'RECORD_DELETE') return false
+  return logType.value === 'auth' ? AUTH_CODES.includes(a.value) : !AUTH_CODES.includes(a.value)
+}))
 
 /* 空列表分两种：本来就没有日志，还是筛选没命中。文案要分开，不然筛到空会以为日志被清了 */
 const hasFilter = computed(() =>
@@ -141,6 +162,7 @@ const actionText = (code) => ACTION_LABELS.find((a) => a.value === code)?.label 
 function actionTone(code) {
   if (!code) return 'tone-other'
   if (code === 'AUTH_LOGIN_FAIL') return 'tone-bad'
+  if (code === 'AUTH_LOGIN_LOCK') return 'tone-bad'
   if (code === 'AUTH_LOGIN') return 'tone-ok'
   if (code.startsWith('RECORD')) return 'tone-record'
   if (code.startsWith('CONTACT')) return 'tone-contact'
@@ -182,7 +204,7 @@ async function load() {
       params.startDate = dateRange.value[0]
       params.endDate = dateRange.value[1]
     }
-    const data = await listLogs(params)
+    const data = logType.value === 'auth' ? await listAuthLogs(params) : await listLogs(params)
     if (seq !== loadSeq) return
     list.value = data.records || []
     total.value = data.total || 0
@@ -198,11 +220,47 @@ function reload() {
   load()
 }
 
+/* 换标签时把动作筛选清掉：上一张表的动作码在新表里查不到东西，留着会显示空列表 */
+function switchType(type) {
+  if (logType.value === type) return
+  logType.value = type
+  query.action = ''
+  syncTitle()
+  reload()
+}
+
+/* 顶栏栏目名跟着标签走：在「登录记录」时顶上不能还写着「操作日志」 */
+function syncTitle() {
+  setPageTitle(logType.value === 'auth' ? '登录记录' : '')
+}
+
+/* 手机端说明文字整段被收掉，条数和「不进备份」这层信息挪到标签右侧一行 */
+const tabMeta = computed(() => {
+  const parts = []
+  if (total.value) parts.push(`共 ${total.value} 条`)
+  if (logType.value === 'auth') parts.push('不进备份')
+  return parts.join(' · ')
+})
+
+/*
+ * 搜索提示按标签分开写：业务日志靠编号认对象（对象#2、记录#15），
+ * 登录日志里只有账号和 IP；两边都对应后端真正参与匹配的字段，别写成立不了的承诺。
+ */
+const keyPlaceholder = computed(() => {
+  if (logType.value === 'auth') return isPhone.value ? '搜账号/姓名/IP' : '搜账号、姓名或 IP'
+  return isPhone.value ? '搜编号/姓名/详情' : '搜编号、姓名或详情'
+})
+
 onMounted(() => {
   load()
+  syncTitle()
   window.addEventListener('resize', onResize)
 })
-onUnmounted(() => window.removeEventListener('resize', onResize))
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  // 顶栏标题的覆盖只在本页有效，离开必须还原，否则别的页面顶上还挂着「登录记录」
+  clearPageTitle()
+})
 </script>
 
 <style scoped>
@@ -218,6 +276,49 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 .page-sub .cnt {
   color: var(--ink-2);
   font-weight: 600;
+}
+
+/* 两张表的切换：沿用借还页「人情往来 / 借还」那套胶囊分段条，选中的白底浮起 */
+.log-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.log-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--brand-soft);
+  border-radius: 12px;
+}
+
+.log-tabs button {
+  padding: 7px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.log-tabs button.on {
+  background: #fff;
+  color: var(--brand);
+  box-shadow: 0 4px 12px -6px rgba(108, 92, 231, 0.45);
+}
+
+/* 条数与「不进备份」：电脑端说明文字里已经有了，只在手机上作为替代显示 */
+.log-meta {
+  display: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .f-action {
@@ -485,6 +586,23 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 
   .filters {
     gap: 8px;
+  }
+
+  /* 说明文字收掉后，条数与非备份提示改由标签右侧那行承担；标签本身也收窄，一行放得下 */
+  .log-bar {
+    margin-bottom: 10px;
+  }
+
+  .log-tabs button {
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+
+  .log-meta {
+    display: block;
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* 手机上把顶部压缩：说明文字收掉，操作类型和搜索框并成一行，把纵向空间留给日志列表 */

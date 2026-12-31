@@ -10,6 +10,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -18,7 +19,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * 一键备份：mysqldump 导出 + 打包配置/证书，流式下载，临时文件即删
+ * 一键备份：mysqldump 导出 + 打包配置模板，流式下载或写盘留档，临时文件即删。
+ * 网页下载与定时自动备份共用同一套打包逻辑，产出内容完全一致。
  */
 @Slf4j
 @Service
@@ -62,48 +64,74 @@ public class BackupService {
     }
 
     /**
-     * 生成备份 zip 并写入响应输出流
+     * 生成备份 zip 并写入响应输出流（网页下载）
      */
     public void writeBackup(OutputStream out) {
         PermissionGuard.requireAdmin();
-
         synchronized (backupLock) {
-            Path tempDir = null;
-            try {
-                tempDir = Files.createTempDirectory("gift-backup-");
-                Path sqlFile = tempDir.resolve("gift_ledger.sql");
+            writeZip(out);
+        }
+    }
 
-                dumpDatabase(sqlFile);
-
-                try (ZipOutputStream zip = new ZipOutputStream(out)) {
-                    // 数据库 SQL
-                    addFile(zip, "db/gift_ledger.sql", sqlFile);
-
-                    // 配置文件与模板（存在才打入，缺文件不报错）
-                    for (String rel : backupEntries()) {
-                        Path src = Path.of(srcDir, rel);
-                        if (Files.exists(src) && !Files.isDirectory(src)) {
-                            addFile(zip, "config/" + rel, src);
-                        }
-                    }
-
-                    // 备份清单与恢复说明
-                    addManifest(zip);
-                    addRestoreNotes(zip);
-                }
+    /**
+     * 生成备份 zip 并写到指定文件（定时自动备份用）。
+     * 同一把锁，不会和网页下载同时导出；不走管理员校验，由任务自身触发。
+     * 写的是调用方给的临时路径，成功与否由调用方决定是否落成正式文件。
+     */
+    public void writeBackupToFile(Path dest) {
+        synchronized (backupLock) {
+            try (OutputStream out = Files.newOutputStream(dest)) {
+                writeZip(out);
             } catch (BizException e) {
                 throw e;
             } catch (Exception e) {
-                log.error("生成备份失败", e);
-                throw new BizException("备份生成失败，请稍后再试");
-            } finally {
-                if (tempDir != null) {
-                    deleteQuietly(tempDir);
-                }
+                log.error("写备份文件失败：{}", dest, e);
+                throw new BizException("自动备份失败");
             }
         }
     }
 
+    private void writeZip(OutputStream out) {
+        Path tempDir = null;
+        try {
+            tempDir = Files.createTempDirectory("gift-backup-");
+            Path sqlFile = tempDir.resolve("gift_ledger.sql");
+
+            dumpDatabase(sqlFile);
+
+            try (ZipOutputStream zip = new ZipOutputStream(out)) {
+                // 数据库 SQL
+                addFile(zip, "db/gift_ledger.sql", sqlFile);
+
+                // 配置文件与模板（存在才打入，缺文件不报错）
+                for (String rel : backupEntries()) {
+                    Path src = Path.of(srcDir, rel);
+                    if (Files.exists(src) && !Files.isDirectory(src)) {
+                        addFile(zip, "config/" + rel, src);
+                    }
+                }
+
+                // 备份清单与恢复说明
+                addManifest(zip);
+                addRestoreNotes(zip);
+            }
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("生成备份失败", e);
+            throw new BizException("备份生成失败，请稍后再试");
+        } finally {
+            if (tempDir != null) {
+                deleteQuietly(tempDir);
+            }
+        }
+    }
+
+    /**
+     * 导出数据库：业务数据全带，登录日志只带空表结构。
+     * 登录日志（auth_log）只增不减，全导进去会让每份包一直长大，而它本身不是账本；
+     * 但空结构必须留着——恢复后应用照样往这张表写登录记录，表不存在就会一直报错。
+     */
     private void dumpDatabase(Path sqlFile) throws Exception {
         List<String> cmd = List.of(
                 "mysqldump",
@@ -111,14 +139,39 @@ public class BackupService {
                 "--port=" + mysqlPort,
                 "--user=" + mysqlUser,
                 "--column-statistics=0",
+                // 一致性快照：导出一边进行、页面照常可用，不会因为 LOCK TABLES 卡住写入
+                "--single-transaction",
+                "--ignore-table=" + mysqlDatabase + ".auth_log",
                 "--databases", mysqlDatabase);
+        runDump(cmd, sqlFile, false);
 
+        // 补 auth_log 的表结构：不带 --databases，只出这一张表的 CREATE TABLE
+        List<String> structure = List.of(
+                "mysqldump",
+                "--host=" + mysqlHost,
+                "--port=" + mysqlPort,
+                "--user=" + mysqlUser,
+                "--column-statistics=0",
+                "--no-data",
+                mysqlDatabase, "auth_log");
+        runDump(structure, sqlFile, true);
+    }
+
+    /** 跑一次 mysqldump 把输出写进 sql 文件；append=true 时接在后面（补表结构用） */
+    private void runDump(List<String> cmd, Path sqlFile, boolean append) throws Exception {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.environment().put("MYSQL_PWD", mysqlPassword);
         pb.redirectErrorStream(false);
 
         Process process = pb.start();
-        try (OutputStream sqlOut = Files.newOutputStream(sqlFile)) {
+        StandardOpenOption[] options = append
+                ? new StandardOpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND}
+                : new StandardOpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING};
+        try (OutputStream sqlOut = Files.newOutputStream(sqlFile, options)) {
+            if (append) {
+                // 接在主库导出之后：主库那份以 USE 语句结尾，这里再明确一次，避免结构与库对不上
+                sqlOut.write(("\nUSE `" + mysqlDatabase + "`;\n").getBytes(StandardCharsets.UTF_8));
+            }
             process.getInputStream().transferTo(sqlOut);
         }
         int code = process.waitFor();
@@ -140,8 +193,8 @@ public class BackupService {
         String manifest = "人情账本备份\n"
                 + "生成时间: " + now + "\n"
                 + "数据库: " + mysqlDatabase + "\n"
-                + "内容: 数据库结构与数据、编排与 nginx 配置、环境变量模板（不含真实口令与密钥）\n"
-                + "不含: .env 真实配置、TLS 私钥与证书\n"
+                + "内容: 数据库结构与数据（业务表全量）、编排与 nginx 配置、环境变量模板（不含真实口令与密钥）\n"
+                + "不含: .env 真实配置、TLS 私钥与证书、登录日志 auth_log 的数据（只带它的空表结构）\n"
                 + "说明: 恢复需自行准备数据库口令与 JWT 密钥，详见 restore-notes.txt。\n";
         zip.putNextEntry(new ZipEntry("manifest.txt"));
         zip.write(manifest.getBytes(StandardCharsets.UTF_8));
@@ -183,7 +236,12 @@ public class BackupService {
                 "  5. 启动：docker compose -f docker-compose.yml -f docker-compose.local.yml up -d",
                 "  6. 若备份来自更早的版本，再按顺序执行代码仓库 sql/ 下的 upgrade_*.sql。",
                 "",
-                "四、管理员口令",
+                "四、登录日志不在备份内",
+                "  db/gift_ledger.sql 里只有 auth_log 的空表结构，没有登录记录。",
+                "  这张表只增不减、不是账本内容，放进备份只会让每份包越来越大。",
+                "  恢复后表在、数据为空，应用照常往里写，界面「登录记录」标签一开始是空的，属正常。",
+                "",
+                "五、管理员口令",
                 "  账号与口令哈希都在 db/gift_ledger.sql 的 sys_user 表里，恢复后沿用原来口令。",
                 "  忘记口令时改库或不恢复该表，改用新初始化的随机口令。",
                 "");

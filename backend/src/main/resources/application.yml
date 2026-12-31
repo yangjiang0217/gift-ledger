@@ -55,6 +55,18 @@ app:
     # 锁定期间被拒的尝试，同一对象最多每 60 秒记一条日志
     lock-hit-log-seconds: 60
 
+  # 自动备份：每天凌晨检查一次，数据没变就什么都不产生
+  auto-backup:
+    enabled: true
+    # 每天 03:00:00 检查（六个字段：秒 分 时 日 月 周），不是每天一份，是每天一次「要不要备份」的判断
+    cron: "0 0 3 * * *"
+    # 产物目录：宿主机 backup/auto 挂进容器，容器重建不丢历史
+    dir: /backup-out/auto
+    # 保留最近 30 份，超出按时间删最旧的
+    keep: 30
+    # 参与变化判定的业务表。op_log 是操作流水，每次登录都写，算进来会天天假变化
+    tables: gift_record,contact,sys_user
+
 logging:
   level:
     com.giftledger: info

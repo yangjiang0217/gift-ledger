@@ -48,6 +48,8 @@ services:
       - ./nginx/start.sh:/backup-src/nginx/start.sh:ro
       # 只挂模板：真实 .env 与证书目录不进后端容器，也就进不了备份包
       - ./.env.example:/backup-src/.env.example:ro
+      # 自动备份产物与指纹落宿主机 backup/auto（可写），容器重建不丢历史；只挂这一个子目录，旧归档不外露
+      - ./backup/auto:/backup-out/auto
     depends_on:
       mysql:
         condition: service_healthy

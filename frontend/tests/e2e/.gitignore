@@ -1,0 +1,4 @@
+# 回归用例产出，不进仓库
+.dist/
+.shots/
+.profile/

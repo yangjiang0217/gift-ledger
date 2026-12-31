@@ -13,6 +13,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -85,13 +86,32 @@ public class ContactService {
             throw new BizException("联系人不存在");
         }
         normalizeAndCheck(contact, contact.getId());
+        boolean changed = !sameIfPresent(contact.getRemark(), before.getRemark())
+                || !Objects.equals(contact.getName(), before.getName())
+                || !Objects.equals(contact.getAddress(), before.getAddress());
+        // 没有任何字段变化就直接返回：不写库、不动更新时间，也不留一条「保存了但没变」的日志
+        if (!changed) {
+            return;
+        }
         if (contactMapper.updateById(contact) == 0) {
             throw new BizException("联系人不存在");
         }
         // 以落库后的实际值为准：请求里没带的字段不会更新，拿请求体对比会报出并不存在的变化
         Contact after = contactMapper.selectById(contact.getId());
+        if (after == null) {
+            return;
+        }
+        List<String> changes = changeList(before, after);
+        if (changes.isEmpty()) {
+            return;
+        }
         opLogService.record(OpLogService.CONTACT_UPDATE, "CONTACT", contact.getId(),
-                after == null ? describe(contact) : describeUpdate(before, after));
+                describeUpdate(before, changes));
+    }
+
+    /** 请求里带了的字段是否与库里一致；remark 为 null 表示不改，不参与比较 */
+    private boolean sameIfPresent(String wanted, String current) {
+        return wanted == null || Objects.equals(wanted, current);
     }
 
     /**
@@ -137,28 +157,44 @@ public class ContactService {
         }
     }
 
-    /** 日志详情：对象编号 + 姓名（地址），姓名会改，编号一直都在 */
-    private String describe(Contact c) {        if (c == null) {
+    /**
+     * 日志详情：对象只靠主键编号标识——姓名和地址本身就是会被改的字段，拿它们当标识，
+     * 改完名再看历史日志就对不上了；编号建成后永不变。
+     * 编号后面跟当时的姓名（地址），是为了人一眼能认出是谁，不是标识。
+     */
+    private String describe(Contact c) {
+        if (c == null) {
             return "对象未知";
         }
-        String who = StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
-        return c.getId() == null ? who : "对象#" + c.getId() + " " + who;
+        if (c.getId() == null) {
+            return whoOf(c);
+        }
+        return "对象#" + c.getId() + " " + whoOf(c);
+    }
+
+    /** 姓名会重名，日志里把地址一起带上才分得清是哪一位 */
+    private String whoOf(Contact c) {
+        if (c == null) {
+            return "（空）";
+        }
+        return StringUtils.hasText(c.getAddress()) ? c.getName() + "（" + c.getAddress() + "）" : c.getName();
     }
 
     /**
-     * 修改日志：逐字段写出「旧 → 新」，看日志的人不用再猜哪一项变了；
-     * 一个字段都没动也如实说明，避免出现「修改对象：张三」这种等于没说的记录。
+     * 修改日志：逐字段写出「字段 旧 → 新」，看日志的人不用再猜哪一项变了；
+     * 抬头用修改前的姓名地址（当时是谁），改名字这件事本身会作为「姓名 旧 → 新」出现在明细里。
      */
-    private String describeUpdate(Contact before, Contact after) {
+    private String describeUpdate(Contact before, List<String> changes) {
+        return describe(before) + " 修改：" + String.join("；", changes);
+    }
+
+    /** 真正变了的字段清单；空表示这次保存什么都没改 */
+    private List<String> changeList(Contact before, Contact after) {
         List<String> changes = new ArrayList<>();
         addChange(changes, "姓名", before.getName(), after.getName());
         addChange(changes, "地址", before.getAddress(), after.getAddress());
         addChange(changes, "备注", before.getRemark(), after.getRemark());
-        String head = describe(after);
-        if (changes.isEmpty()) {
-            return head + "：保存时没有改动任何字段";
-        }
-        return head + "：" + String.join("；", changes);
+        return changes;
     }
 
     private void addChange(List<String> out, String label, String before, String after) {
