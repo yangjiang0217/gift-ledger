@@ -40,4 +40,26 @@ class BackupServiceTest {
         assertTrue(entries.contains("nginx/Dockerfile"));
         assertTrue(entries.contains("nginx/start.sh"));
     }
+
+    @Test
+    @DisplayName("恢复说明里执行升级脚本的示例必须带 -D 指定库")
+    void restoreNotesUpgradeCommandSelectsDatabase() {
+        String notes = new BackupService().restoreNotesText();
+
+        // 升级脚本里没有 USE 语句，漏了 -D 会报 No database selected（恢复演练实测踩到过）
+        assertTrue(notes.contains("mysql -uroot -p -D gift_ledger < sql/upgrade_xxx.sql"),
+                "升级脚本示例必须带 -D gift_ledger");
+        assertFalse(notes.contains("mysql -uroot -p < sql/upgrade"),
+                "不得出现不带库名的升级命令");
+    }
+
+    @Test
+    @DisplayName("恢复说明写明导入用整库 dump、证书由容器重建")
+    void restoreNotesStateImportAndCertificate() {
+        String notes = new BackupService().restoreNotesText();
+
+        assertTrue(notes.contains("mysql -uroot -p < db/gift_ledger.sql"), "导入命令应指向包内 dump");
+        assertTrue(notes.contains("无需先建库"), "dump 自带 CREATE DATABASE，要写明不用先建库");
+        assertTrue(notes.contains("自动生成一套自签证书"), "证书不随包走，由 nginx 首启生成");
+    }
 }

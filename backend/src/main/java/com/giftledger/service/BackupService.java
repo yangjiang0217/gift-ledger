@@ -203,7 +203,14 @@ public class BackupService {
 
     /** 恢复说明：备份包不含密钥，靠这份文本把「恢复时要自己准备什么」讲清楚 */
     private void addRestoreNotes(ZipOutputStream zip) throws IOException {
-        String notes = String.join("\n",
+        zip.putNextEntry(new ZipEntry("restore-notes.txt"));
+        zip.write(restoreNotesText().getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    /** 恢复说明正文（单独取出，便于测试直接断言文案，不必解压备份包） */
+    String restoreNotesText() {
+        return String.join("\n",
                 "人情账本 恢复说明",
                 "==================",
                 "",
@@ -234,7 +241,9 @@ public class BackupService {
                 "  4. 导入数据库：mysql -uroot -p < db/gift_ledger.sql",
                 "     dump 自带 CREATE DATABASE，无需先建库；导入前确认 root 口令与 .env 一致。",
                 "  5. 启动：docker compose -f docker-compose.yml -f docker-compose.local.yml up -d",
-                "  6. 若备份来自更早的版本，再按顺序执行代码仓库 sql/ 下的 upgrade_*.sql。",
+                "  6. 若备份来自更早的版本，再按顺序执行代码仓库 sql/ 下的 upgrade_*.sql：",
+                "       mysql -uroot -p -D gift_ledger < sql/upgrade_xxx.sql",
+                "     升级脚本里没有 USE 语句，必须带 -D 指定库，漏了会报 No database selected。",
                 "",
                 "四、登录日志不在备份内",
                 "  db/gift_ledger.sql 里只有 auth_log 的空表结构，没有登录记录。",
@@ -245,9 +254,6 @@ public class BackupService {
                 "  账号与口令哈希都在 db/gift_ledger.sql 的 sys_user 表里，恢复后沿用原来口令。",
                 "  忘记口令时改库或不恢复该表，改用新初始化的随机口令。",
                 "");
-        zip.putNextEntry(new ZipEntry("restore-notes.txt"));
-        zip.write(notes.getBytes(StandardCharsets.UTF_8));
-        zip.closeEntry();
     }
 
     private void deleteQuietly(Path dir) {
